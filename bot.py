@@ -20,7 +20,7 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
-VERSION = '4.8.4'
+VERSION = '4.8.5'
 
 class Arz:
     def __init__(self):
@@ -65,8 +65,7 @@ class Arz:
         ]
 
         self.inline_keyboard = [
-            [InlineKeyboardButton('📊 تعداد کاربران 📊', callback_data='users')],
-            [InlineKeyboardButton('📨 پیام همگانی 📨', callback_data='messages')]
+            [InlineKeyboardButton('📊 تعداد کاربران 📊', callback_data='users')]
         ]
 
     def load_state(self) -> list:
@@ -497,9 +496,6 @@ class Arz:
             message += '</ol>'
             await self.send_rich_message(update.effective_chat.id, message, InlineKeyboardMarkup(keyboard).to_dict(), 'editMessageText', message_id, False)
 
-        elif choose == 'messages':
-            await query.edit_message_text('📨 برای ارسال پیام، دستور /manager رو با گیرنده و متن بفرست.\nنمونه: /manager all سلام', reply_markup=InlineKeyboardMarkup(keyboard))
-
         elif choose == 'back':
             await query.edit_message_text('⚙️ پنل مدیریت آماده است.',
                 reply_markup=InlineKeyboardMarkup(self.inline_keyboard))
@@ -581,6 +577,8 @@ class Arz:
         query = update.inline_query.query.strip().lower()
 
         data = await self.get_arz(MAIN_API)
+        if not data:
+            return
 
         tether = data['crypto_prices']['items'][0]['price_toman']
         dollar = data['currency_prices']['items'][0]['sell_price']['value']
@@ -796,7 +794,10 @@ class Arz:
         self.data = self.load_price()
         data = await self.get_arz(MAIN_API)
         oil = await self.get_arz(OIL)
-
+        if (not data or not oil) and context.job is not None:
+            await context.bot.send_message(context.job.chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
+            return
+        
         flag = False
         today = datetime.now(self.tehran).strftime('%m/%d/%Y')
         tether_data = self.data['tether'] if self.data['date'] == today else []
@@ -954,6 +955,10 @@ class Arz:
         try:
             data = await self.get_arz(MAIN_API)
             self.data = self.load_price()
+            if not data:
+                await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
+                return
+            
         except requests.exceptions.RequestException:
             await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
             return
