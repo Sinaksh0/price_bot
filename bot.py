@@ -27,8 +27,8 @@ class Arz:
         self.tehran = ZoneInfo("Asia/Tehran")
         self.fernet = Fernet(KEY)
         self.client = genai.Client(api_key=API_GEN)
-        self.set = self.load_state('hours')
-        self.personal = self.load_state('custom')
+        self.set = self.load_data('hours')
+        self.personal = self.load_data('custom')
         self.chat = {}
 
         self.keyboard = [
@@ -66,9 +66,9 @@ class Arz:
         ]
 
         self.customize_button = [
-            [InlineKeyboardButton('💵 تتر', callback_data='tether'), InlineKeyboardButton('💵 دلار', callback_data='dollar')],
+            [InlineKeyboardButton('\U0001f4b8 تتر', callback_data='tether'), InlineKeyboardButton('💵 دلار', callback_data='dollar')],
             [InlineKeyboardButton('💶 یورو', callback_data='eurro'), InlineKeyboardButton('💴 درهم', callback_data='derham')],
-            [InlineKeyboardButton('🥇 طلا', callback_data='gold'), InlineKeyboardButton('🌍 انس طلا', callback_data='global'), InlineKeyboardButton('🥈 انس نقره', callback_data='silver')],
+            [InlineKeyboardButton('💰 طلا', callback_data='gold'), InlineKeyboardButton('🥇 انس طلا', callback_data='global'), InlineKeyboardButton('🥈 انس نقره', callback_data='silver')],
             [InlineKeyboardButton('🪙 سکه امامی', callback_data='emami'), InlineKeyboardButton('🪙 سکه بهار آزادی', callback_data='azadi')],
             [InlineKeyboardButton('🪙 نیم سکه', callback_data='nim'), InlineKeyboardButton('🪙 ربع سکه', callback_data='rob')],
             [InlineKeyboardButton('✅ تایید', callback_data='done'), InlineKeyboardButton('❌ لغو', callback_data='cancel')]
@@ -102,7 +102,7 @@ class Arz:
         except requests.RequestException:
             return []
 
-    def load_state(self, method: str) -> dict:
+    def load_data(self, method: str) -> dict:
         url = f'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/{method}.json'
 
         response = requests.get(url, timeout=15)
@@ -204,9 +204,10 @@ class Arz:
         full_prompt = f"""
                 آپدیت نسخه v{VERSION} منتشر شد.
                 قابلیت ها :
-                1: دکمه جستجو سریع اضافه شده. با این کاربر میتونه قیمت ها رو با دوستان یا همین چت فعلی داشته باشه.
-                2. هوش مصنوعی Gemini یعنی (تو) میتونه تاریخچه کاربر رو سیو کنه.
-                3. در اخر بگو برای اعمال آپدیت دستور /update رو بفرسته
+                1: قابلیت شخصی سازی فهرست قیمت ها اضافه شده!
+                کاربر با ارسال دستور /customize میتونه از لیست موارد دلخواه را انتخاب کنه و پس از اتمام گزینه (تایید) را بزنه
+                پس از تایید گزینه جدید برایش نمایش داده میشود.
+                2. برای لغو یا حذف فهرست شخصی از همان کامند استفاده کنه و گزینه لغو را بزنه.
                 این قابلیت ها رو به کاربر با مثال توضیح بده
                 ⚠️ قوانین مهم نگارشی:
                 1. به هیچ وجه از علامت ستاره (* یا **) برای بولد کردن یا لیست‌سازی استفاده نکن.
@@ -411,7 +412,7 @@ class Arz:
         else:
             name = update.effective_user.full_name
 
-        set_hour = self.load_state('hours')
+        set_hour = self.load_data('hours')
         for set in set_hour:
             if set['ID'] == update.effective_chat.id:
                 set['Hours'] = times
@@ -430,7 +431,7 @@ class Arz:
 
     async def myschedule(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         await self.reaction(update, context)
-        user_hour = self.load_state('hours')
+        user_hour = self.load_data('hours')
 
         flag = True
         for user in user_hour:
@@ -458,7 +459,7 @@ class Arz:
         for job in context.job_queue.get_jobs_by_name(job_name):
             job.schedule_removal()
 
-        set_hour = self.load_state('hours')
+        set_hour = self.load_data('hours')
 
         for user in set_hour:
             if user['job_name'] == job_name:
@@ -486,12 +487,7 @@ class Arz:
 
         message_id = query.message.message_id
         chat_id = update.effective_chat.id
-
-        if chat_id in self.personal:
-            price: list = self.personal.get(chat_id, [])
-        else:
-            self.personal[chat_id] = []
-            price: list = self.personal.get(chat_id, [])
+        price = []
 
         keyboard = [
             [InlineKeyboardButton('🔙 بازگشت', callback_data='back')]
@@ -517,7 +513,7 @@ class Arz:
 
         elif choose in {'tether', 'dollar', 'eurro', 'derham', 'gold', 'global', 'silver', 'emami', 'azadi', 'nim', 'rob'}:
             item_names = {
-                'tether': '💵 تتر',
+                'tether': '\U0001f4b8 تتر',
                 'dollar': '💵 دلار',
                 'eurro': '💶 یورو',
                 'derham': '💴 درهم',
@@ -531,10 +527,10 @@ class Arz:
             }
 
             if choose in price:
-                await query.answer(text=f"ℹ️ {item_names[choose]} از قبل انتخاب شده.", show_alert=False)
+                await query.answer(text=f"{item_names[choose]} از قبل انتخاب شده. ℹ️", show_alert=False)
             else:
                 price.append(choose)
-                await query.answer(text=f"✅ {item_names[choose]} به فهرست اضافه شد.", show_alert=False)
+                await query.answer(text=f"{item_names[choose]} به فهرست اضافه شد. ✅", show_alert=False)
 
         elif choose == 'done':
             if not price:
@@ -555,7 +551,7 @@ class Arz:
                 keyboard_custom = custom_user
 
             markup = ReplyKeyboardMarkup(keyboard_custom, resize_keyboard=True)
-            await update.message.reply_text('✅ فهرست قیمت شخصی‌ات ساخته شد و به منو اضافه شد.', reply_markup=markup)
+            await context.bot.send_message(chat_id=chat_id, text='✅ فهرست قیمت شخصی‌ات ساخته شد و به منو اضافه شد.', reply_markup=markup)
             await query.delete_message()
             self.upload_data(self.personal, 'custom')
 
@@ -575,7 +571,7 @@ class Arz:
                 keyboard_main = self.keyboard
 
             markup = ReplyKeyboardMarkup(keyboard_main, resize_keyboard=True)
-            await update.message.reply_text('❌ ساخت فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
+            await context.bot.send_message(chat_id=chat_id, text='❌ ساخت فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
             await query.delete_message()
             self.upload_data(self.personal, 'custom')
 
@@ -885,7 +881,7 @@ class Arz:
         return
     
     async def send_daily(self, context: ContextTypes.DEFAULT_TYPE):
-        self.data = self.load_state('prices')
+        self.data = self.load_data('prices')
         data = await self.get_arz(MAIN_API)
         oil = await self.get_arz(OIL)
         if (not data or not oil) and context.job is not None:
@@ -1048,7 +1044,7 @@ class Arz:
 
         try:
             data = await self.get_arz(MAIN_API)
-            self.data = self.load_state('prices')
+            self.data = self.load_data('prices')
             if not data:
                 await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
                 return
@@ -1502,6 +1498,10 @@ class Arz:
                 "4. کاربر میتونه با دستور /send نظرات، پیشنهادات خود را به مالک از طریق ربات انتقال دهد.\n"
                 "مثال: /send سلام این یک پیام برای مدیر است.\n"
                 "پس از ارسال مدیر میتونه از طریق ربات  به کاربر جواب بده.\n"
+                "5.قابلیت شخصی سازی فهرست قیمت ها اضافه شده!\n"
+                "کاربر با ارسال دستور /customize میتونه از لیست موارد دلخواه را انتخاب کنه و پس از اتمام گزینه (تایید) را بزنه\n"
+                "پس از تایید گزینه جدید برایش نمایش داده میشود.\n"
+                "برای لغو یا حذف فهرست شخصی از همان کامند استفاده کنه و گزینه لغو را بزنه.\n"
                 "قوانین:\n"
                 "1. اگر سوال مربوط به بازار و قیمت بود از نرخ‌ها استفاده کن، وگرنه متناسب با سوال پاسخ بده.\n"
                 "2. به کاربر سلام نکن اگه سلام نفرستاد.\n"
