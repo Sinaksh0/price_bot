@@ -487,11 +487,11 @@ class Arz:
 
         message_id = query.message.message_id
         chat_id = update.effective_chat.id
-        if chat_id in self.personal:
-            price: list = self.personal.get(chat_id, [])
+        if str(chat_id) in self.personal:
+            price: list = self.personal.get(str(chat_id), [])
         else:
-            self.personal[chat_id] = []
-            price: list = self.personal.get(chat_id, [])
+            self.personal[str(chat_id)] = []
+            price: list = self.personal.get(str(chat_id), [])
 
         keyboard = [
             [InlineKeyboardButton('🔙 بازگشت', callback_data='back')]
@@ -542,7 +542,7 @@ class Arz:
                 return
 
             await query.answer(text='✅ فهرست شخصی آماده شد.', show_alert=False)
-            self.personal[chat_id] = price
+            self.personal[str(chat_id)] = price
             custom = ['🧩 فهرست شخصی 🧩']
 
             if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
@@ -556,17 +556,16 @@ class Arz:
 
             markup = ReplyKeyboardMarkup(keyboard_custom, resize_keyboard=True)
             await context.bot.send_message(chat_id=chat_id, text='✅ فهرست قیمت شخصی‌ات ساخته شد و به منو اضافه شد.', reply_markup=markup)
-            await query.delete_message()
             self.upload_data(self.personal, 'custom')
 
         elif choose == 'cancel':
-            if chat_id not in self.personal:
+            if str(chat_id) not in self.personal:
                 price.clear()
                 await query.answer(text='⚠️ شما فهرست شخصی ندارید.', show_alert=True)
                 return
 
             await query.answer(text='🗑️ انتخاب فهرست شخصی لغو شد.', show_alert=False)
-            self.personal.pop(chat_id, None)
+            self.personal.pop(str(chat_id), None)
             price.clear()
 
             if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
@@ -576,7 +575,6 @@ class Arz:
 
             markup = ReplyKeyboardMarkup(keyboard_main, resize_keyboard=True)
             await context.bot.send_message(chat_id=chat_id, text='❌ ساخت فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
-            await query.delete_message()
             self.upload_data(self.personal, 'custom')
 
         else:
@@ -1225,7 +1223,7 @@ class Arz:
             await sent.edit_text('📨 در حال آماده‌سازی گزارش...')
 
         elif text == '🧩 فهرست شخصی 🧩':
-            if update.effective_user.id not in self.personal:
+            if str(update.effective_chat.id) not in self.personal:
                 await update.message.reply_text('⚠️ شما فهرست شخصی ندارید.\nبرای ایجاد فهرست شخصی، لطفاً از دستور /customize استفاده کنید.')
                 return
 
@@ -1619,6 +1617,6 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.genai_handler, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    #application.job_queue.run_once(arz.check_update, when=5)
+    application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
