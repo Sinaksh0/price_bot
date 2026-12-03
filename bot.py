@@ -521,8 +521,8 @@ class Arz:
                 'dollar': '💵 دلار',
                 'eurro': '💶 یورو',
                 'derham': '💴 درهم',
-                'gold': '🥇 طلای ۱۸ عیار',
-                'global': '🌍 انس طلا',
+                'gold': '💰 طلای ۱۸ عیار',
+                'global': '🥇 انس طلا',
                 'silver': '🥈 انس نقره',
                 'emami': '🪙 سکه امامی',
                 'azadi': '🪙 سکه بهار آزادی',
@@ -1265,7 +1265,7 @@ class Arz:
                     html += f"<tr align='center'><td>🪙 ربع سکه</td><td>{int(rob['price']):,}</td></tr>"
                 elif item == 'gold':
                     html += f"<tr align='center'><td>💰 طلای 18 عیار</td><td>{int(gold['price']):,}</td></tr>"
-                elif item == 'global_gold':
+                elif item == 'global':
                     html += f"<tr align='center'><td>🥇 انس طلا</td><td>{gold_global['price']}</td></tr>"
                 elif item == 'silver':
                     html += f"<tr align='center'><td>🥈 انس نقره</td><td>{silver['price']}</td></tr>"
@@ -1617,6 +1617,6 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.genai_handler, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_once(arz.check_update, when=5)
+    #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
