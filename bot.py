@@ -1229,7 +1229,7 @@ class Arz:
                 await update.message.reply_text('⚠️ شما فهرست شخصی ندارید.\nبرای ایجاد فهرست شخصی، لطفاً از دستور /customize استفاده کنید.')
                 return
 
-            custom_send = await update.message.reply_text('⏳ در حال دریافت فهرست شخصی شما...')
+            sent = await update.message.reply_text('⏳ در حال دریافت فهرست شخصی شما...')
             tether = data['crypto_prices']['items'][0]
             dollar = data['currency_prices']['items'][0]
             eurro = data['currency_prices']['items'][1]
@@ -1242,7 +1242,7 @@ class Arz:
             gold_global = data['gold_prices']['items'][7]
             silver = data['gold_prices']['items'][8]
 
-            custom_send.edit_text('📨 در حال آماده سازی فهرست شخصی شما...')
+            await sent.edit_text('📨 در حال آماده سازی فهرست شخصی شما...')
             html = "<h1>🧩 فهرست شخصی شما 🧩</h1>"
             html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
             html += "<table striped bordered compact>"
