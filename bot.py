@@ -1059,6 +1059,11 @@ class Arz:
         return html
 
     async def custom_daily(self, context: ContextTypes.DEFAULT_TYPE, chat_id: int | None = None):
+        if str(chat_id) not in self.personal:
+            text = self.send_daily(context)
+            await self.send_rich_message(chat_id, text)
+            return None
+        
         if chat_id is None and context.job is not None:
             chat_id = context.job.chat_id
 
@@ -1096,7 +1101,7 @@ class Arz:
             if item == 'tether':
                 html += f"<tr align='center'><td>\U0001f4b8</td><td>تتر</td><td>{int(tether['price_toman']):,}</td></tr>"
             elif item == 'dollar':
-                html += f"<tr align='center'><td>🇺🇸</td><td>دلار</td><td>{int(dollar['sell_price']['value']):,}</td></tr>"
+                html += f"<tr align='center'><td>🇺🇸</td><td>دلار آمریکا</td><td>{int(dollar['sell_price']['value']):,}</td></tr>"
             elif item == 'eurro':
                 html += f"<tr align='center'><td>🇪🇺</td><td>یورو اروپا</td><td>{int(eurro['sell_price']['value']):,}</td></tr>"
             elif item == 'derham':
@@ -1568,6 +1573,7 @@ class Arz:
                 "1. گزارش خودکار قیمت: کاربر با دستور /set هر تعداد ساعت‌ را به وقت تهران تنظیم می‌کند؛ "
                 "مثال: /set 8:15 10:35 18 22. گزارش در همان گفتگو ارسال می‌شود. "
                 "برای دیدن ساعت‌های ثبت‌شده /myschedule و برای لغو گزارش خودکار همان گفتگو /unset را بفرستد.\n"
+                "نکته: اگه کاربر فهرست شخصی فعال داشت، (فهرست شخصی) اتومات ارسال میشه. در غیر این صورت (خلاصه قیمت ها) اتومات ارسال میشه.\n"
                 "2. Inline Mode: کاربر در هر چت عبارت @arzpricekshbot را همراه کلیدواژه‌ای مثل دلار، تتر، یورو، طلا یا سکه وارد می‌کند "
                 "و نتیجه را برای اشتراک‌گذاری انتخاب می‌کند. بدون کلیدواژه، همه گزینه‌ها نمایش داده می‌شوند.\n"
                 "3. مبدل ارز و طلا: کاربر دکمه «🧮 مبدل ارز و طلا به تومان 🧮» را می‌زند و سپس مقدار و مورد را می‌فرستد؛ "
@@ -1694,6 +1700,6 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    #application.job_queue.run_once(arz.check_update, when=5)
+    application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
