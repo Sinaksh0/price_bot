@@ -20,7 +20,7 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
-VERSION = '5.0.0'
+VERSION = '5.1.0'
 
 class Arz:
     def __init__(self):
@@ -28,7 +28,7 @@ class Arz:
         self.fernet = Fernet(KEY)
         self.client = genai.Client(api_key=API_GEN)
         self.set = self.load_data('hours')
-        self.personal = self.load_data('custom')
+        self.personal: dict = self.load_data('custom')
         self.chat = {}
 
         self.keyboard = [
@@ -66,12 +66,9 @@ class Arz:
         ]
 
         self.customize_button = [
-            [InlineKeyboardButton('\U0001f4b8 تتر', callback_data='tether'), InlineKeyboardButton('💵 دلار', callback_data='dollar')],
-            [InlineKeyboardButton('💶 یورو', callback_data='eurro'), InlineKeyboardButton('💴 درهم', callback_data='derham')],
-            [InlineKeyboardButton('💰 طلا', callback_data='gold'), InlineKeyboardButton('🥇 انس طلا', callback_data='global'), InlineKeyboardButton('🥈 انس نقره', callback_data='silver')],
-            [InlineKeyboardButton('🪙 سکه امامی', callback_data='emami'), InlineKeyboardButton('🪙 سکه بهار آزادی', callback_data='azadi')],
-            [InlineKeyboardButton('🪙 نیم سکه', callback_data='nim'), InlineKeyboardButton('🪙 ربع سکه', callback_data='rob')],
-            [InlineKeyboardButton('✅ تایید', callback_data='done'), InlineKeyboardButton('❌ لغو', callback_data='cancel')]
+            [InlineKeyboardButton('🪙 لیست سکه ها 🪙', callback_data='seke'), InlineKeyboardButton('💰 لیست طلا و نقره 🥈', callback_data='tala')],
+            [InlineKeyboardButton('💱 لیست ارزها 💱', callback_data='arz')],
+            [InlineKeyboardButton('❌ غیر فعال سازی فهرست شخصی ❌', callback_data='cancel')]
         ]
 
         self.inline_keyboard = [
@@ -102,7 +99,7 @@ class Arz:
         except requests.RequestException:
             return []
 
-    def load_data(self, method: str) -> dict:
+    def load_data(self, method: str):
         url = f'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/{method}.json'
 
         response = requests.get(url, timeout=15)
@@ -204,10 +201,11 @@ class Arz:
         full_prompt = f"""
                 آپدیت نسخه v{VERSION} منتشر شد.
                 قابلیت ها :
-                1. قابلیت شخصی سازی فهرست قیمت ها اضافه شده!
-                کاربر با ارسال دستور /customize میتونه از لیست موارد دلخواه را انتخاب کنه و پس از اتمام گزینه (تایید) را بزنه
-                پس از تایید گزینه جدید برایش نمایش داده میشود.
-                2. برای لغو یا حذف فهرست شخصی از همان کامند استفاده کنه و گزینه لغو را بزنه.
+                1. منو دستور /customize باز طراحی و دسته بندی شد.
+                2. از این پس اگر کاربر فهرست شخصی داشت، گزارش خودکار براساس (فهرست شخصی) خواهد بود. در عیر اینصورت بر اساس (خلاصه قیمت ها) خواهد بود.
+                نکته: اگه کاربر فهرست شخصی اش فعال است، مجدد گزارش خودکار را با دستور /set فعال کند.
+                مثال برای فعالسازی: /set 12 13:35 19 21:15
+                هر تعداد ساعت میتونه وارد کنه.
                 این قابلیت ها رو به کاربر با مثال توضیح بده
                 ⚠️ قوانین مهم نگارشی:
                 1. به هیچ وجه از علامت ستاره (* یا **) برای بولد کردن یا لیست‌سازی استفاده نکن.
@@ -405,7 +403,10 @@ class Arz:
 
         times = list(zip(hour, minute))
         for h, m in times:
-            context.job_queue.run_daily(self.send_daily, time=time(h, m, tzinfo=self.tehran), chat_id=update.effective_chat.id, name=job_name)
+            if str(update.effective_chat.id) in self.personal:
+                context.job_queue.run_daily(self.custom_daily, time=time(h, m, tzinfo=self.tehran), chat_id=update.effective_chat.id, name=job_name)
+            else:
+                context.job_queue.run_daily(self.send_daily, time=time(h, m, tzinfo=self.tehran), chat_id=update.effective_chat.id, name=job_name)
 
         if update.effective_chat.type in ['group', 'supergroup']:
             name = update.effective_chat.title
@@ -514,13 +515,64 @@ class Arz:
             await query.answer(text='🔙 برگشت به پنل مدیریت', show_alert=False)
             await query.edit_message_text('⚙️ پنل مدیریت آماده است؛ یک گزینه را انتخاب کن.',
                 reply_markup=InlineKeyboardMarkup(self.inline_keyboard))
+            
+        elif choose == 'main':
+            await query.answer(text='🔙 برگشت به منو اصلی', show_alert=False)
+            await query.edit_message_text(
+                '🧩 فهرست قیمت دلخواهت را بساز!\n\n'
+                'روی گزینه‌هایی که می‌خواهی در فهرستت باشند بزن. '
+                'وقتی انتخابت تمام شد، «✅ تایید» را بزن تا فهرست ساخته شود.\n\n'
+                'اگر منصرف شدی، «❌ لغو» را بزن؛ یا برای غیر فعالسازی گزینه آخر را بزن.',
+                reply_markup=InlineKeyboardMarkup(self.customize_button))
 
-        elif choose in {'tether', 'dollar', 'eurro', 'derham', 'gold', 'global', 'silver', 'emami', 'azadi', 'nim', 'rob'}:
+        elif choose == 'arz':
+            arz_list = [
+                [InlineKeyboardButton('\U0001f4b8 تتر', callback_data='tether'), InlineKeyboardButton('🇺🇸 دلار', callback_data='dollar')],
+                [InlineKeyboardButton('🇪🇺 یورو اروپا', callback_data='eurro'), InlineKeyboardButton('🇦🇪 درهم امارات', callback_data='derham')],
+                [InlineKeyboardButton('🇨🇦 دلار کانادا', callback_data='canada'), InlineKeyboardButton('🇹🇷 لیر ترکیه', callback_data='lir')],
+                [InlineKeyboardButton('🇬🇧 پوند انگلیس', callback_data='pond'), InlineKeyboardButton('🇮🇶 دینار عراق', callback_data='dinar')],
+                [InlineKeyboardButton('🇴🇲 ریال عمان', callback_data='oman'), InlineKeyboardButton('🇸🇦 ریال عربستان', callback_data='arab')],
+                [InlineKeyboardButton('❌ لغو', callback_data='cancel'), InlineKeyboardButton('✅ تایید', callback_data='done')],
+                [InlineKeyboardButton('🔙 بازگشت', callback_data='main')]
+            ]
+
+            await query.answer(text='💱 انتخاب ارزها برای فهرست شخصی', show_alert=False)
+            await query.edit_message_text('💱 هر ارزی را از لیست انتخاب کن و در پایان گزینه <b>تایید</b> را بزن.\n\nیا اگه پشیمون شدی گزینه <b>لغو</b> را بزن.',
+                parse_mode='HTML', reply_markup=InlineKeyboardMarkup(arz_list))
+
+        elif choose == 'tala':
+            tala_list = [
+                [InlineKeyboardButton('💰 طلا 18 عیار', callback_data='gold'), InlineKeyboardButton('🥇 انس طلا', callback_data='global'), InlineKeyboardButton('🥈 انس نقره', callback_data='silver')],
+                [InlineKeyboardButton('❌ لغو', callback_data='cancel'), InlineKeyboardButton('✅ تایید', callback_data='done')],
+                [InlineKeyboardButton('🔙 بازگشت', callback_data='main')]
+            ]
+            await query.answer(text='💰 انتخاب طلا برای فهرست شخصی', show_alert=False)
+            await query.edit_message_text('💰 هر کدام را از لیست انتخاب کن و در پایان گزینه <b>تایید</b> را بزن.\n\nیا اگه پشیمون شدی گزینه <b>لغو</b> را بزن.',
+                parse_mode='HTML', reply_markup=InlineKeyboardMarkup(tala_list))
+
+        elif choose == 'seke':
+            seke_list = [
+                [InlineKeyboardButton('🪙 سکه امامی', callback_data='emami'), InlineKeyboardButton('🪙 سکه بهار آزادی', callback_data='azadi')],
+                [InlineKeyboardButton('🪙 نیم سکه', callback_data='nim'), InlineKeyboardButton('🪙 ربع سکه', callback_data='rob')],
+                [InlineKeyboardButton('❌ لغو', callback_data='cancel'), InlineKeyboardButton('✅ تایید', callback_data='done')],
+                [InlineKeyboardButton('🔙 بازگشت', callback_data='main')]
+            ]
+            await query.answer(text='🪙 انتخاب سکه برای فهرست شخصی', show_alert=False)
+            await query.edit_message_text('🪙 هر کدام را از لیست انتخاب کن و در پایان گزینه <b>تایید</b> را بزن.\n\nیا اگه پشیمون شدی گزینه <b>لغو</b> را بزن.',
+                parse_mode='HTML', reply_markup=InlineKeyboardMarkup(seke_list))
+            
+        elif choose in {'tether', 'dollar', 'eurro', 'derham', 'canada', 'lir', 'pond', 'dinar', 'oman', 'arab', 'gold', 'global', 'silver', 'emami', 'azadi', 'nim', 'rob'}:
             item_names = {
                 'tether': '\U0001f4b8 تتر',
-                'dollar': '💵 دلار',
-                'eurro': '💶 یورو',
-                'derham': '💴 درهم',
+                'dollar': '🇺🇸 دلار',
+                'eurro': '🇪🇺 یورو',
+                'derham': '🇦🇪 درهم',
+                'canada': '🇨🇦 دلار کانادا',
+                'lir': '🇹🇷 لیر ترکیه',
+                'pond': '🇬🇧 پوند انگلیس',
+                'dinar': '🇮🇶 دینار عراق',
+                'oman': '🇴🇲 ریال عمان',
+                'arab': '🇸🇦 ریال عربستان',
                 'gold': '💰 طلای ۱۸ عیار',
                 'global': '🥇 انس طلا',
                 'silver': '🥈 انس نقره',
@@ -559,8 +611,8 @@ class Arz:
             self.upload_data(self.personal, 'custom')
 
         elif choose == 'cancel':
-            if str(chat_id) not in self.personal:
-                price.clear()
+            if not price:
+                self.personal.pop(str(chat_id), None)
                 await query.answer(text='⚠️ شما فهرست شخصی ندارید.', show_alert=True)
                 return
 
@@ -654,13 +706,14 @@ class Arz:
         await update.message.reply_text('✅ پیامت برای مدیر فرستاده شد.')
 
     async def customize(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.reaction(update, context)
         keyboard = InlineKeyboardMarkup(self.customize_button)
 
         await update.message.reply_text(
             '🧩 فهرست قیمت دلخواهت را بساز!\n\n'
             'روی گزینه‌هایی که می‌خواهی در فهرستت باشند بزن. '
             'وقتی انتخابت تمام شد، «✅ تایید» را بزن تا فهرست ساخته شود.\n\n'
-            'اگر منصرف شدی، «❌ لغو» را بزن؛ این کار فهرست قبلی‌ات را هم حذف می‌کند.',
+            'اگر منصرف شدی، «❌ لغو» را بزن؛ یا برای غیر فعالسازی گزینه آخر را بزن.',
             reply_markup=keyboard
         )
         return
@@ -888,7 +941,7 @@ class Arz:
         oil = await self.get_arz(OIL)
         if (not data or not oil) and context.job is not None:
             await context.bot.send_message(context.job.chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
-            return
+            return None
         
         flag = False
         today = datetime.now(self.tehran).strftime('%m/%d/%Y')
@@ -1000,7 +1053,85 @@ class Arz:
                 </tg-button-row>
             """
             await self.send_rich_message(context.job.chat_id, html)
-            return
+            return None
+        
+        return html
+
+    async def custom_daily(self, context: ContextTypes.DEFAULT_TYPE):
+        data = await self.get_arz(MAIN_API)
+        if not data and context.job is not None:
+            await context.bot.send_message(context.job.chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
+            return None
+        
+        tether = data['crypto_prices']['items'][0]
+        dollar = data['currency_prices']['items'][0]
+        eurro = data['currency_prices']['items'][1]
+        canada = data['currency_prices']['items'][6]
+        lir = data['currency_prices']['items'][3]
+        pond = data['currency_prices']['items'][4]
+        dinar = data['currency_prices']['items'][9]
+        oman = data['currency_prices']['items'][15]
+        arab = data['currency_prices']['items'][19]
+        derham = data['currency_prices']['items'][2]
+        emami = data['gold_prices']['items'][2]
+        azadi = data['gold_prices']['items'][3]
+        nim = data['gold_prices']['items'][4]
+        rob = data['gold_prices']['items'][5]
+        gold = data['gold_prices']['items'][0]
+        gold_global = data['gold_prices']['items'][7]
+        silver = data['gold_prices']['items'][8]
+        
+        html = "<h3>🧩 فهرست شخصی شما 🧩</h3>"
+        html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
+        html += "<table striped bordered compact>"
+        html += "<tr><th>نماد</th><th>عنوان</th><th>💵 نرخ فروش</th></tr>"
+        price = self.personal.get(str(context.job.chat_id), [])
+
+        for item in price:
+            if item == 'tether':
+                html += f"<tr align='center'><td>\U0001f4b8</td><td>تتر</td><td>{int(tether['price_toman']):,}</td></tr>"
+            elif item == 'dollar':
+                html += f"<tr align='center'><td>🇺🇸</td><td>دلار</td><td>{int(dollar['sell_price']['value']):,}</td></tr>"
+            elif item == 'eurro':
+                html += f"<tr align='center'><td>🇪🇺</td><td>یورو اروپا</td><td>{int(eurro['sell_price']['value']):,}</td></tr>"
+            elif item == 'derham':
+                html += f"<tr align='center'><td>🇦🇪</td><td>درهم امارات</td><td>{int(derham['sell_price']['value']):,}</td></tr>"
+            elif item == 'canada':
+                html += f"<tr align='center'><td>🇨🇦</td><td>دلار کانادا</td><td>{int(canada['sell_price']['value']):,}</td></tr>"
+            elif item == 'lir':
+                html += f"<tr align='center'><td>🇹🇷</td><td>لیر ترکیه</td><td>{int(lir['sell_price']['value']):,}</td></tr>"
+            elif item == "pond":
+                html += f"<tr align='center'><td>🇬🇧</td><td>پوند انگلیس</td><td>{int(pond['sell_price']['value']):,}</td></tr>"
+            elif item == "dinar":
+                html += f"<tr align='center'><td>🇮🇶</td><td>دینار عراق</td><td>{int(dinar['sell_price']['value']):,}</td></tr>"
+            elif item == "oman":
+                html += f"<tr align='center'><td>🇴🇲</td><td>ریال عمان</td><td>{int(oman['sell_price']['value']):,}</td></tr>"
+            elif item == 'arab':
+                html += f"<tr align='center'><td>🇸🇦</td><td>ریال عربستان</td><td>{int(arab['sell_price']['value']):,}</td></tr>"
+            elif item == 'emami':
+                html += f"<tr align='center'><td>🪙</td><td>سکه امامی</td><td>{int(emami['price']):,}</td></tr>"
+            elif item == 'azadi':
+                html += f"<tr align='center'><td>🪙</td><td>سکه بهار آزادی</td><td>{int(azadi['price']):,}</td></tr>"
+            elif item == 'nim':
+                html += f"<tr align='center'><td>🪙</td><td>نیم سکه</td><td>{int(nim['price']):,}</td></tr>"
+            elif item == 'rob':
+                html += f"<tr align='center'><td>🪙</td><td>ربع سکه</td><td>{int(rob['price']):,}</td></tr>"
+            elif item == 'gold':
+                html += f"<tr align='center'><td>💰</td><td>طلای 18 عیار</td><td>{int(gold['price']):,}</td></tr>"
+            elif item == 'global':
+                html += f"<tr align='center'><td>🥇</td><td>انس طلا</td><td>{gold_global['price']}</td></tr>"
+            elif item == 'silver':
+                html += f"<tr align='center'><td>🥈</td><td>انس نقره</td><td>{silver['price']}</td></tr>"
+        html += "</table>"
+
+        if context.job is not None:
+            html += """
+                <tg-button-row>
+                    <tg-button type="url" style="success" url="https://t.me/arzpricekshbot">ورود به ربات</tg-button>
+                </tg-button-row>
+            """
+            await self.send_rich_message(context.job.chat_id, html)
+            return None
         
         return html
 
@@ -1041,7 +1172,7 @@ class Arz:
         text = update.message.text
 
         if text is None:
-            return
+            return None
         await self.reaction(update, context)
 
         try:
@@ -1090,7 +1221,7 @@ class Arz:
                     <tr align="center"><td>🇦🇪</td><td>درهم امارات</td><td>{int(derham['sell_price']['value']):,}</td><td>{der_rate}</td></tr>
                     <tr align="center"><td>🇹🇷</td><td>لیر ترکیه</td><td>{int(lir['sell_price']['value']):,}</td><td>{lir_rate}</td></tr>
                     <tr align="center"><td>🇬🇧</td><td>پوند انگلیس</td><td>{int(pond['sell_price']['value']):,}</td><td>{pond_rate}</td></tr>
-                    <tr align="center"><td>🇮🇶</td><td>صد دینار عراق</td><td>{int(dinar['sell_price']['value']):,}</td><td>{dinar_rate}</td></tr>
+                    <tr align="center"><td>🇮🇶</td><td>دینار عراق</td><td>{int(dinar['sell_price']['value']):,}</td><td>{dinar_rate}</td></tr>
                     <tr align="center"><td>🇴🇲</td><td>ریال عمان</td><td>{int(oman['sell_price']['value']):,}</td><td>{oman_rate}</td></tr>
                     <tr align="center"><td>🇸🇦</td><td>ریال عربستان</td><td>{int(arab['sell_price']['value']):,}</td><td>{arab_rate}</td></tr>
                 </table>
@@ -1219,7 +1350,6 @@ class Arz:
         elif text == '💱 خلاصه قیمت ها 🪙':
             sent = await update.message.reply_text('⏳ در حال آماده‌سازی خلاصه‌ی بازار...')
             html = await self.send_daily(context)
-
             await sent.edit_text('📨 در حال آماده‌سازی گزارش...')
 
         elif text == '🧩 فهرست شخصی 🧩':
@@ -1228,49 +1358,8 @@ class Arz:
                 return
 
             sent = await update.message.reply_text('⏳ در حال دریافت فهرست شخصی شما...')
-            tether = data['crypto_prices']['items'][0]
-            dollar = data['currency_prices']['items'][0]
-            eurro = data['currency_prices']['items'][1]
-            derham = data['currency_prices']['items'][2]
-            emami = data['gold_prices']['items'][2]
-            azadi = data['gold_prices']['items'][3]
-            nim = data['gold_prices']['items'][4]
-            rob = data['gold_prices']['items'][5]
-            gold = data['gold_prices']['items'][0]
-            gold_global = data['gold_prices']['items'][7]
-            silver = data['gold_prices']['items'][8]
-
+            html = await self.custom_daily(context)
             await sent.edit_text('📨 در حال آماده سازی فهرست شخصی شما...')
-            html = "<h1>🧩 فهرست شخصی شما 🧩</h1>"
-            html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
-            html += "<table striped bordered compact>"
-            html += "<tr><th>عنوان</th><th>💵 نرخ فروش</th></tr>"
-            price = self.personal.get(str(update.effective_chat.id), [])
-            for item in price:
-                if item == 'tether':
-                    html += f"<tr align='center'><td>\U0001f4b8 تتر</td><td>{int(tether['price_toman']):,}</td></tr>"
-                elif item == 'dollar':
-                    html += f"<tr align='center'><td>\U0001f4b5 دلار</td><td>{int(dollar['sell_price']['value']):,}</td></tr>"
-                elif item == 'eurro':
-                    html += f"<tr align='center'><td>💷 یورو</td><td>{int(eurro['sell_price']['value']):,}</td></tr>"
-                elif item == 'derham':
-                    html += f"<tr align='center'><td>🇦🇪 درهم امارات</td><td>{int(derham['sell_price']['value']):,}</td></tr>"
-                elif item == 'emami':
-                    html += f"<tr align='center'><td>🪙 سکه امامی</td><td>{int(emami['price']):,}</td></tr>"
-                elif item == 'azadi':
-                    html += f"<tr align='center'><td>🪙 سکه بهار آزادی</td><td>{int(azadi['price']):,}</td></tr>"
-                elif item == 'nim':
-                    html += f"<tr align='center'><td>🪙 نیم سکه</td><td>{int(nim['price']):,}</td></tr>"
-                elif item == 'rob':
-                    html += f"<tr align='center'><td>🪙 ربع سکه</td><td>{int(rob['price']):,}</td></tr>"
-                elif item == 'gold':
-                    html += f"<tr align='center'><td>💰 طلای 18 عیار</td><td>{int(gold['price']):,}</td></tr>"
-                elif item == 'global':
-                    html += f"<tr align='center'><td>🥇 انس طلا</td><td>{gold_global['price']}</td></tr>"
-                elif item == 'silver':
-                    html += f"<tr align='center'><td>🥈 انس نقره</td><td>{silver['price']}</td></tr>"
-
-            html += "</table>"
 
         elif text == '🚗 خودرو های داخلی 🚗':
             await update.message.reply_text(
@@ -1385,87 +1474,68 @@ class Arz:
             await update.message.reply_text('🧮 مقدار و نام موردنظر را بفرست؛ مثلاً:\n<b>10 دلار</b>\n<b>25 یورو</b>\n<b>30 ریال عمان</b>\n<b>30 گرم طلا</b> یا <b>50.25 گرم</b> یا <b>20.5 طلا</b>', 
                 parse_mode='HTML')
             return
-
-        html += """
-            <tg-button-row>
-                <tg-button type="url" style="success" url="https://t.me/arzpricekshbot">ورود به ربات</tg-button>
-            </tg-button-row>
-        """
-        await sent.delete()
-        await self.send_rich_message(update.effective_chat.id, html)
-        return
-    
-    async def genai_handler(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        await self.reaction(update, context)
-        user_text = update.message.text
-
-        try:
-            try:
-                data = await self.get_arz(MAIN_API)
-            except requests.exceptions.RequestException:
-                await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
-                return
         
-            if re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+دلار\s*', user_text):
-                normalized_text = user_text.translate(str.maketrans(
-                    '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
-                    '01234567890123456789'
-                ))
-                amount_text = normalized_text.split()[0].replace(',', '.')
-                dollar = data['currency_prices']['items'][0]
-                toman = float(amount_text) * int(dollar['sell_price']['value'])
-                time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
+        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+دلار\s*', text):
+            normalized_text = text.translate(str.maketrans(
+                '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+                '01234567890123456789'
+            ))
+            amount_text = normalized_text.split()[0].replace(',', '.')
+            dollar = data['currency_prices']['items'][0]
+            toman = float(amount_text) * int(dollar['sell_price']['value'])
+            time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
-                await update.message.reply_text(
-                    f'\U0001f4b5 <b>{amount_text} دلار</b> = {int(toman):,} تومان\n\U0001f4b5 <b>قیمت هر دلار:</b> {int(dollar["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
-                )
-                return
+            await update.message.reply_text(
+                f'\U0001f4b5 <b>{amount_text} دلار</b> = {int(toman):,} تومان\n\U0001f4b5 <b>قیمت هر دلار:</b> {int(dollar["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+            )
+            return
                 
-            elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+یورو\s*', user_text):
-                normalized_text = user_text.translate(str.maketrans(
-                    '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
-                    '01234567890123456789'
-                ))
-                amount_text = normalized_text.split()[0].replace(',', '.')
-                eurro = data['currency_prices']['items'][1]
-                toman = float(amount_text) * int(eurro['sell_price']['value'])
-                time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
+        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+یورو\s*', text):
+            normalized_text = text.translate(str.maketrans(
+                '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+                '01234567890123456789'
+            ))
+            amount_text = normalized_text.split()[0].replace(',', '.')
+            eurro = data['currency_prices']['items'][1]
+            toman = float(amount_text) * int(eurro['sell_price']['value'])
+            time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
-                await update.message.reply_text(
-                    f'💷 <b>{amount_text} یورو</b> = {int(toman):,} تومان\n💷 <b>قیمت هر یورو:</b> {int(eurro["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
-                )
-                return
+            await update.message.reply_text(
+                f'💷 <b>{amount_text} یورو</b> = {int(toman):,} تومان\n💷 <b>قیمت هر یورو:</b> {int(eurro["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+            )
+            return
 
-            elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:گرم(?:\s+طلا)?|طلا)\s*', user_text):
-                normalized_text = user_text.translate(str.maketrans(
-                    '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
-                    '01234567890123456789'
-                ))
-                amount_text = normalized_text.split()[0].replace(',', '.')
-                tala = data['gold_prices']['items'][0]['price']
-                toman = float(amount_text) * int(tala)
-                time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
+        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:گرم(?:\s+طلا)?|طلا)\s*', text):
+            normalized_text = text.translate(str.maketrans(
+                '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+                '01234567890123456789'
+            ))
+            amount_text = normalized_text.split()[0].replace(',', '.')
+            tala = data['gold_prices']['items'][0]['price']
+            toman = float(amount_text) * int(tala)
+            time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
-                await update.message.reply_text(
-                    f'💰 <b>{amount_text} گرم طلا</b> = {int(toman):,}\n💰 <b>قیمت هر گرم طلا:</b> {int(tala):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
-                )
-                return
+            await update.message.reply_text(
+                f'💰 <b>{amount_text} گرم طلا</b> = {int(toman):,}\n💰 <b>قیمت هر گرم طلا:</b> {int(tala):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+            )
+            return
 
-            elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:ریال(?:\s+عمان)?|عمان)\s*', user_text):
-                normalized_text = user_text.translate(str.maketrans(
-                    '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
-                    '01234567890123456789'
-                ))
-                amount_text = normalized_text.split()[0].replace(',', '.')
-                oman = data['currency_prices']['items'][15]
-                toman = float(amount_text) * int(oman['sell_price']['value'])
-                time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
+        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:ریال(?:\s+عمان)?|عمان)\s*', text):
+            normalized_text = text.translate(str.maketrans(
+                '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+                '01234567890123456789'
+            ))
+            amount_text = normalized_text.split()[0].replace(',', '.')
+            oman = data['currency_prices']['items'][15]
+            toman = float(amount_text) * int(oman['sell_price']['value'])
+            time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
-                await update.message.reply_text(
-                    f'🇴🇲 <b>{amount_text} ریال عمان</b> = {int(toman):,}\n🇴🇲 <b>قیمت هر ریال عمان:</b> {int(oman["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
-                )
-                return
-            
+            await update.message.reply_text(
+                f'🇴🇲 <b>{amount_text} ریال عمان</b> = {int(toman):,}\n🇴🇲 <b>قیمت هر ریال عمان:</b> {int(oman["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+            )
+            return
+
+        else:
             tether = data['crypto_prices']['items'][0]['price_toman']
             dollar = data['currency_prices']['items'][0]['sell_price']['value']
             eurro = data['currency_prices']['items'][1]['sell_price']['value']
@@ -1516,7 +1586,7 @@ class Arz:
 
             full_prompt = (
                 f"نرخ‌های لحظه‌ای بازار:\n{prices}\n\n"
-                f"سوال کاربر: {user_text}"
+                f"سوال کاربر: {text}"
             )
 
             chat = self.chat[user_id]
@@ -1527,7 +1597,7 @@ class Arz:
             except Exception as ai_error:
                 if '503' not in str(ai_error):
                     await send_message.edit_text("⚠️ متأسفانه خطایی در ارتباط با هوش مصنوعی رخ داد.")
-                    await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{ai_error}\nمتن کاربر:\n{user_text}')
+                    await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{ai_error}\nمتن کاربر:\n{text}')
                     return
 
                 try:
@@ -1541,31 +1611,38 @@ class Arz:
                         await send_message.edit_text("⚠️ سرور هوش مصنوعی شلوغ است، لطفا چند دقیقه بعد مجدد تلاش کنید.")
                     else:
                         await send_message.edit_text("⚠️ متأسفانه خطایی در ارتباط با هوش مصنوعی رخ داد.")
-                        await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{fallback_error}\nمتن کاربر:\n{user_text}')
+                        await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{fallback_error}\nمتن کاربر:\n{text}')
                     return
 
             try:
                 await update.message.reply_text(result.text, parse_mode="HTML")
             except Exception as delivery_error:
                 await send_message.edit_text("⚠️ پاسخ آماده شد اما ارسال آن ناموفق بود. لطفاً دوباره تلاش کن.")
-                await context.bot.send_message(ADMIN_ID, f'⚠️ ارور ارسال پاسخ Gemini برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{delivery_error}\nمتن کاربر:\n{user_text}')
-                return
+                await context.bot.send_message(ADMIN_ID, f'⚠️ ارور ارسال پاسخ Gemini برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{delivery_error}\nمتن کاربر:\n{text}')
+                
             await send_message.delete()
-            
-        except Exception as e:
-            await update.message.reply_text("❌ خطایی رخ داد. لطفاً مجدداً تلاش کنید.")
-            await context.bot.send_message(ADMIN_ID, f'⚠️ Error for: {update.effective_user.full_name}\n\n{e}\n\nمتن کاربر:\n{user_text}')
             return
+        
+        html += """
+            <tg-button-row>
+                <tg-button type="url" style="success" url="https://t.me/arzpricekshbot">ورود به ربات</tg-button>
+            </tg-button-row>
+        """
+        await sent.delete()
+        await self.send_rich_message(update.effective_chat.id, html)
+        return
 
 def auto_set_hours(job_queue):
     arz = Arz()
-
     if not arz.set:
         return False
 
     for schedule in arz.set:
         for hour, minute in schedule['Hours']:
-            job_queue.run_daily(arz.send_daily, time=time(hour, minute, tzinfo=arz.tehran), chat_id=schedule['ID'], name=schedule['job_name'])
+            if str(schedule['ID']) in arz.personal:
+                job_queue.run_daily(arz.custom_daily, time=time(hour, minute, tzinfo=arz.tehran), chat_id=schedule['ID'], name=schedule['job_name'])
+            else:
+                job_queue.run_daily(arz.send_daily, time=time(hour, minute, tzinfo=arz.tehran), chat_id=schedule['ID'], name=schedule['job_name'])
 
     return True
     
@@ -1593,13 +1670,6 @@ if __name__ == '__main__':
     application = ApplicationBuilder().token(BOT_TOKEN).build()
     application.post_init = post_init
 
-    button_text = ['💱 خلاصه قیمت ها 🪙', '🪙 قیمت سکه 🪙', '💰 قیمت طلا 💰', '💱 قیمت ارز ها 💱', '🧩 فهرست شخصی 🧩',
-        '🚗 خودرو های وارداتی 🚗', '🚗 خودرو های داخلی 🚗', '🧮 مبدل ارز و طلا به تومان 🧮', 'هیوندای',
-        'کیا', 'تویوتا', 'بنز', 'بی ام و', 'فولکس واگن', 'مزدا', 'ولوو', 'آئودی', 'نیسان', 'هوندا', 'میتسوبیشی',
-        'MG', 'BYD', 'GAC', 'چانگان', 'ونوسیا', 'اشکودا', 'سایپا', 'ایران خودرو', 'سایر', 'بهمن موتور', 'مدیران خودرو', 'کرمان موتور', '🔙 بازگشت'
-    ]
-    pattern = f"^({'|'.join(button_text)})$"
-
     arz = Arz()
     application.add_handler(CommandHandler("start", arz.start))
     application.add_handler(CommandHandler("update", arz.update))
@@ -1612,10 +1682,9 @@ if __name__ == '__main__':
     application.add_handler(CommandHandler("unset", arz.unset_hours))
     application.add_handler(CommandHandler("help", arz.help))
     application.add_handler(InlineQueryHandler(arz.inline_query_handler))
-    application.add_handler(MessageHandler(filters.Regex(pattern), arz.take_price))
     application.add_handler(MessageHandler(filters.Regex(r'^🔎 جستجو سریع در چت 🔎$'), arz.inlinemode))
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.genai_handler, block=False))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
     #application.job_queue.run_once(arz.check_update, when=5)
 
