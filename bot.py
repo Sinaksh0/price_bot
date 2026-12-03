@@ -204,7 +204,7 @@ class Arz:
         full_prompt = f"""
                 آپدیت نسخه v{VERSION} منتشر شد.
                 قابلیت ها :
-                1: قابلیت شخصی سازی فهرست قیمت ها اضافه شده!
+                1. قابلیت شخصی سازی فهرست قیمت ها اضافه شده!
                 کاربر با ارسال دستور /customize میتونه از لیست موارد دلخواه را انتخاب کنه و پس از اتمام گزینه (تایید) را بزنه
                 پس از تایید گزینه جدید برایش نمایش داده میشود.
                 2. برای لغو یا حذف فهرست شخصی از همان کامند استفاده کنه و گزینه لغو را بزنه.
@@ -226,7 +226,7 @@ class Arz:
             try:
                 await context.bot.send_message(
                     chat_id=user['ID'],
-                    text=text)
+                    text=text, parse_mode='HTML')
                 new_users.append(user)
 
             except Exception:
@@ -1245,7 +1245,7 @@ class Arz:
             html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
             html += "<table striped bordered compact>"
             html += "<tr><th>عنوان</th><th>💵 نرخ فروش</th></tr>"
-            price = self.personal.get(update.effective_user.id, [])
+            price = self.personal.get(str(update.effective_chat.id), [])
             for item in price:
                 if item == 'tether':
                     html += f"<tr align='center'><td>\U0001f4b8 تتر</td><td>{int(tether['price_toman']):,}</td></tr>"
