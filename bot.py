@@ -20,14 +20,15 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
-VERSION = '4.8.5'
+VERSION = '5.0.0'
 
 class Arz:
     def __init__(self):
         self.tehran = ZoneInfo("Asia/Tehran")
         self.fernet = Fernet(KEY)
         self.client = genai.Client(api_key=API_GEN)
-        self.set = self.load_hours()
+        self.set = self.load_state('hours')
+        self.personal = self.load_state('custom')
         self.chat = {}
 
         self.keyboard = [
@@ -64,6 +65,15 @@ class Arz:
             ['🔙 بازگشت']
         ]
 
+        self.customize_button = [
+            [InlineKeyboardButton('💵 تتر', callback_data='tether'), InlineKeyboardButton('💵 دلار', callback_data='dollar')],
+            [InlineKeyboardButton('💶 یورو', callback_data='eurro'), InlineKeyboardButton('💴 درهم', callback_data='derham')],
+            [InlineKeyboardButton('🥇 طلا', callback_data='gold'), InlineKeyboardButton('🌍 انس طلا', callback_data='global'), InlineKeyboardButton('🥈 انس نقره', callback_data='silver')],
+            [InlineKeyboardButton('🪙 سکه امامی', callback_data='emami'), InlineKeyboardButton('🪙 سکه بهار آزادی', callback_data='azadi')],
+            [InlineKeyboardButton('🪙 نیم سکه', callback_data='nim'), InlineKeyboardButton('🪙 ربع سکه', callback_data='rob')],
+            [InlineKeyboardButton('✅ تایید', callback_data='done'), InlineKeyboardButton('❌ لغو', callback_data='cancel')]
+        ]
+
         self.inline_keyboard = [
             [InlineKeyboardButton('📊 تعداد کاربران 📊', callback_data='users')]
         ]
@@ -92,18 +102,11 @@ class Arz:
         except requests.RequestException:
             return []
 
-    def load_price(self) -> dict:
-        url = 'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/prices.json'
+    def load_state(self, method: str) -> dict:
+        url = f'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/{method}.json'
 
         response = requests.get(url, timeout=15)
         return response.json()
-
-    def load_hours(self) -> list:
-        url = 'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/hours.json'
-
-        response = requests.get(url, timeout=15).text
-        result = json.loads(response)
-        return result
     
     def upload_data(self, data, method: str):
         url = f'https://api.github.com/repos/Sinaksh0/warp-config/contents/{method}.json'
@@ -319,6 +322,7 @@ class Arz:
         <tr><th>🎯 کاربرد</th><th>⌨️ دستور</th></tr>
         <tr><td>🚀 شروع و نمایش منو</td><td>/start</td></tr>
         <tr><td>✨ قابلیت های ربات</td><td>/options</td></tr>
+        <tr><td>🧩 انتخاب موارد فهرست قیمت شخصی</td><td>/customize</td></tr>
         <tr><td>⏰ تنظیم گزارش خودکار</td><td>/set</td></tr>
         <tr><td>🗓️ دیدن ساعت‌های فعال</td><td>/myschedule</td></tr>
         <tr><td>⏸️ توقف گزارش زمان‌بندی‌شده</td><td>/unset</td></tr>
@@ -347,6 +351,7 @@ class Arz:
                 <tr><td>🚙 خودروهای وارداتی  وارداتی</td><td>مشاهده قیمت روز خودروهای خارجی و برندهای جهانی (تویوتا، بنز، بی‌آم‌و، هیوندای، کیا و...).</td></tr>
                 <tr><td>🧮 تبدیل ارز به ریال 🧮</td><td>قابلیت هوشمند محاسبه و تبدیل مقادیر دلخواه (مثلاً: <code>10 دلار</code>، <code>25 یورو</code> یا <code>30 گرم طلا</code>) به تومان.</td></tr>
                 <tr><td>🔎 جستجو سریع در چت با دوستان 🔎</td><td>دکمه <b>Inline Mode</b> را بزن و جستجو قیمت را انجام بده.</td></tr>
+                <tr><td>🧩 فهرست قیمت شخصی (/customize)</td><td>موارد دلخواهت را برای فهرست شخصی انتخاب کن.</td></tr>
                 <tr><td>🤖 هوش مصنوعی Gemini</td><td>ارسال هرگونه سوال متفرقه، تحلیل اقتصادی یا مشاوره مالی به صورت متنی و دریافت پاسخ دقیق در چند ثانیه.</td></tr>
                 <tr><td>⏰ گزارش‌های خودکار (/set)</td><td>تنظیم ساعت‌های مشخص در روز برای دریافت خودکار خلاصه وضعیت بازار در چت یا گروه.</td></tr>
             </table>
@@ -406,7 +411,7 @@ class Arz:
         else:
             name = update.effective_user.full_name
 
-        set_hour = self.load_hours()
+        set_hour = self.load_state('hours')
         for set in set_hour:
             if set['ID'] == update.effective_chat.id:
                 set['Hours'] = times
@@ -425,7 +430,7 @@ class Arz:
 
     async def myschedule(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         await self.reaction(update, context)
-        user_hour = self.load_hours()
+        user_hour = self.load_state('hours')
 
         flag = True
         for user in user_hour:
@@ -453,7 +458,7 @@ class Arz:
         for job in context.job_queue.get_jobs_by_name(job_name):
             job.schedule_removal()
 
-        set_hour = self.load_hours()
+        set_hour = self.load_state('hours')
 
         for user in set_hour:
             if user['job_name'] == job_name:
@@ -476,9 +481,17 @@ class Arz:
 
     async def handle_panel(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         query = update.callback_query
-        message_id = query.message.message_id
+        if query is None:
+            return
 
-        await query.answer(text='⚙️ در حال پردازش درخواست...', show_alert=False)
+        message_id = query.message.message_id
+        chat_id = update.effective_chat.id
+
+        if chat_id in self.personal:
+            price: list = self.personal.get(chat_id, [])
+        else:
+            self.personal[chat_id] = []
+            price: list = self.personal.get(chat_id, [])
 
         keyboard = [
             [InlineKeyboardButton('🔙 بازگشت', callback_data='back')]
@@ -486,19 +499,88 @@ class Arz:
 
         choose = query.data
         if choose == 'users':
+            await query.answer(text='⏳ در حال آماده‌کردن فهرست کاربران...', show_alert=False)
             data = self.load_state()
             count = len(data)
-            message = f'<h1>👥 کاربران ثبت‌شده: {count}</h1>\n'
+            message = f'<h1>👥 تعداد کاربران ثبت‌شده: {count}</h1>\n'
             message += '<h2>📋 فهرست کاربران</h2>\n\n'
             message += '<ol>'
             for user in data:
                 message += f'<li>{user['Name']} (->) <code>{user['ID']}</code></li>'
             message += '</ol>'
-            await self.send_rich_message(update.effective_chat.id, message, InlineKeyboardMarkup(keyboard).to_dict(), 'editMessageText', message_id, False)
+            await self.send_rich_message(chat_id, message, InlineKeyboardMarkup(keyboard).to_dict(), 'editMessageText', message_id, False)
 
         elif choose == 'back':
-            await query.edit_message_text('⚙️ پنل مدیریت آماده است.',
+            await query.answer(text='🔙 برگشت به پنل مدیریت', show_alert=False)
+            await query.edit_message_text('⚙️ پنل مدیریت آماده است؛ یک گزینه را انتخاب کن.',
                 reply_markup=InlineKeyboardMarkup(self.inline_keyboard))
+
+        elif choose in {'tether', 'dollar', 'eurro', 'derham', 'gold', 'global', 'silver', 'emami', 'azadi', 'nim', 'rob'}:
+            item_names = {
+                'tether': '💵 تتر',
+                'dollar': '💵 دلار',
+                'eurro': '💶 یورو',
+                'derham': '💴 درهم',
+                'gold': '🥇 طلای ۱۸ عیار',
+                'global': '🌍 انس طلا',
+                'silver': '🥈 انس نقره',
+                'emami': '🪙 سکه امامی',
+                'azadi': '🪙 سکه بهار آزادی',
+                'nim': '🪙 نیم‌سکه',
+                'rob': '🪙 ربع‌سکه',
+            }
+
+            if choose in price:
+                await query.answer(text=f"ℹ️ {item_names[choose]} از قبل انتخاب شده.", show_alert=False)
+            else:
+                price.append(choose)
+                await query.answer(text=f"✅ {item_names[choose]} به فهرست اضافه شد.", show_alert=False)
+
+        elif choose == 'done':
+            if not price:
+                await query.answer(text='⚠️ اول دست‌کم یک مورد را انتخاب کن.', show_alert=True)
+                return
+
+            await query.answer(text='✅ فهرست شخصی آماده شد.', show_alert=False)
+            self.personal[chat_id] = price
+            custom = ['🧩 فهرست شخصی 🧩']
+
+            if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
+                custom_admin = self.admin_keyborad.copy()
+                custom_admin.insert(1, custom)
+                keyboard_custom = custom_admin
+            else:
+                custom_user = self.keyboard.copy()
+                custom_user.insert(1, custom)
+                keyboard_custom = custom_user
+
+            markup = ReplyKeyboardMarkup(keyboard_custom, resize_keyboard=True)
+            await update.message.reply_text('✅ فهرست قیمت شخصی‌ات ساخته شد و به منو اضافه شد.', reply_markup=markup)
+            await query.delete_message()
+            self.upload_data(self.personal, 'custom')
+
+        elif choose == 'cancel':
+            if chat_id not in self.personal:
+                price.clear()
+                await query.answer(text='⚠️ شما فهرست شخصی ندارید.', show_alert=True)
+                return
+
+            await query.answer(text='🗑️ انتخاب فهرست شخصی لغو شد.', show_alert=False)
+            self.personal.pop(chat_id, None)
+            price.clear()
+
+            if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
+                keyboard_main = self.admin_keyborad
+            else:
+                keyboard_main = self.keyboard
+
+            markup = ReplyKeyboardMarkup(keyboard_main, resize_keyboard=True)
+            await update.message.reply_text('❌ ساخت فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
+            await query.delete_message()
+            self.upload_data(self.personal, 'custom')
+
+        else:
+            await query.answer(text='⚠️ این گزینه شناخته‌شده نیست.', show_alert=True)
 
     async def send_to_user(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         await self.reaction(update, context)
@@ -573,6 +655,18 @@ class Arz:
         await context.bot.send_message(chat_id=ADMIN_ID, text=f'📨 پیام از کاربر:\n{update.effective_user.full_name} (<code>{update.effective_user.id}</code>)\nID: @{update.effective_user.username}\n\n{msg}', parse_mode='HTML')
         await update.message.reply_text('✅ پیامت برای مدیر فرستاده شد.')
 
+    async def customize(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        keyboard = InlineKeyboardMarkup(self.customize_button)
+
+        await update.message.reply_text(
+            '🧩 فهرست قیمت دلخواهت را بساز!\n\n'
+            'روی گزینه‌هایی که می‌خواهی در فهرستت باشند بزن. '
+            'وقتی انتخابت تمام شد، «✅ تایید» را بزن تا فهرست ساخته شود.\n\n'
+            'اگر منصرف شدی، «❌ لغو» را بزن؛ این کار فهرست قبلی‌ات را هم حذف می‌کند.',
+            reply_markup=keyboard
+        )
+        return
+    
     async def inline_query_handler(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         query = update.inline_query.query.strip().lower()
 
@@ -791,7 +885,7 @@ class Arz:
         return
     
     async def send_daily(self, context: ContextTypes.DEFAULT_TYPE):
-        self.data = self.load_price()
+        self.data = self.load_state('prices')
         data = await self.get_arz(MAIN_API)
         oil = await self.get_arz(OIL)
         if (not data or not oil) and context.job is not None:
@@ -954,7 +1048,7 @@ class Arz:
 
         try:
             data = await self.get_arz(MAIN_API)
-            self.data = self.load_price()
+            self.data = self.load_state('prices')
             if not data:
                 await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
                 return
@@ -1129,14 +1223,64 @@ class Arz:
             html = await self.send_daily(context)
 
             await sent.edit_text('📨 در حال آماده‌سازی گزارش...')
-            
+
+        elif text == '🧩 فهرست شخصی 🧩':
+            if update.effective_user.id not in self.personal:
+                await update.message.reply_text('⚠️ شما فهرست شخصی ندارید.\nبرای ایجاد فهرست شخصی، لطفاً از دستور /customize استفاده کنید.')
+                return
+
+            custom_send = await update.message.reply_text('⏳ در حال دریافت فهرست شخصی شما...')
+            tether = data['crypto_prices']['items'][0]
+            dollar = data['currency_prices']['items'][0]
+            eurro = data['currency_prices']['items'][1]
+            derham = data['currency_prices']['items'][2]
+            emami = data['gold_prices']['items'][2]
+            azadi = data['gold_prices']['items'][3]
+            nim = data['gold_prices']['items'][4]
+            rob = data['gold_prices']['items'][5]
+            gold = data['gold_prices']['items'][0]
+            gold_global = data['gold_prices']['items'][7]
+            silver = data['gold_prices']['items'][8]
+
+            custom_send.edit_text('📨 در حال آماده سازی فهرست شخصی شما...')
+            html = "<h1>🧩 فهرست شخصی شما 🧩</h1>"
+            html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
+            html += "<table striped bordered compact>"
+            html += "<tr><th>عنوان</th><th>💵 نرخ فروش</th></tr>"
+            price = self.personal.get(update.effective_user.id, [])
+            for item in price:
+                if item == 'tether':
+                    html += f"<tr align='center'><td>\U0001f4b8 تتر</td><td>{int(tether['price_toman']):,}</td></tr>"
+                elif item == 'dollar':
+                    html += f"<tr align='center'><td>\U0001f4b5 دلار</td><td>{int(dollar['sell_price']['value']):,}</td></tr>"
+                elif item == 'eurro':
+                    html += f"<tr align='center'><td>💷 یورو</td><td>{int(eurro['sell_price']['value']):,}</td></tr>"
+                elif item == 'derham':
+                    html += f"<tr align='center'><td>🇦🇪 درهم امارات</td><td>{int(derham['sell_price']['value']):,}</td></tr>"
+                elif item == 'emami':
+                    html += f"<tr align='center'><td>🪙 سکه امامی</td><td>{int(emami['price']):,}</td></tr>"
+                elif item == 'azadi':
+                    html += f"<tr align='center'><td>🪙 سکه بهار آزادی</td><td>{int(azadi['price']):,}</td></tr>"
+                elif item == 'nim':
+                    html += f"<tr align='center'><td>🪙 نیم سکه</td><td>{int(nim['price']):,}</td></tr>"
+                elif item == 'rob':
+                    html += f"<tr align='center'><td>🪙 ربع سکه</td><td>{int(rob['price']):,}</td></tr>"
+                elif item == 'gold':
+                    html += f"<tr align='center'><td>💰 طلای 18 عیار</td><td>{int(gold['price']):,}</td></tr>"
+                elif item == 'global_gold':
+                    html += f"<tr align='center'><td>🥇 انس طلا</td><td>{gold_global['price']}</td></tr>"
+                elif item == 'silver':
+                    html += f"<tr align='center'><td>🥈 انس نقره</td><td>{silver['price']}</td></tr>"
+
+            html += "</table>"
+
         elif text == '🚗 خودرو های داخلی 🚗':
             await update.message.reply_text(
                 "🚗 فهرست خودروهای داخلی\nیکی از گزینه‌ها را انتخاب کن:",
                 reply_markup=ReplyKeyboardMarkup(self.dakhelikeyboard, resize_keyboard=True)
             )
             return
-
+        
         elif text == '🚗 خودرو های وارداتی 🚗':
             await update.message.reply_text(
                 "🚙 فهرست خودروهای وارداتی\nیکی از گزینه‌ها را انتخاب کن:",
@@ -1434,6 +1578,7 @@ async def post_init(application):
     await application.bot.set_my_commands([
         BotCommand('start', '🚀 شروع و نمایش منو'),
         BotCommand('options', '📋 معرفی آپشن‌های ربات'),
+        BotCommand('customize', '🧩 انتخاب موارد فهرست شخصی'),
         BotCommand('set', '⏰ تنظیم ساعت گزارش قیمت'),
         BotCommand('myschedule', '🗓️ دیدن ساعت‌های فعال'),
         BotCommand('unset', '⏸️ توقف گزارش زمان‌بندی‌شده'),
@@ -1457,6 +1602,7 @@ if __name__ == '__main__':
     application.add_handler(CommandHandler("start", arz.start))
     application.add_handler(CommandHandler("update", arz.update))
     application.add_handler(CommandHandler("options", arz.options))
+    application.add_handler(CommandHandler("customize", arz.customize))
     application.add_handler(CommandHandler("manager", arz.send_to_user))
     application.add_handler(CommandHandler("send", arz.send_to_manager))
     application.add_handler(CommandHandler("set", arz.set_hours))
