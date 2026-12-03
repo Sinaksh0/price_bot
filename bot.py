@@ -487,7 +487,11 @@ class Arz:
 
         message_id = query.message.message_id
         chat_id = update.effective_chat.id
-        price = []
+        if chat_id in self.personal:
+            price: list = self.personal.get(chat_id, [])
+        else:
+            self.personal[chat_id] = []
+            price: list = self.personal.get(chat_id, [])
 
         keyboard = [
             [InlineKeyboardButton('🔙 بازگشت', callback_data='back')]
