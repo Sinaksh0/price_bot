@@ -494,12 +494,11 @@ class Arz:
             self.personal[str(chat_id)] = []
             price: list = self.personal.get(str(chat_id), [])
 
-        keyboard = [
-            [InlineKeyboardButton('🔙 بازگشت', callback_data='back')]
-        ]
-
         choose = query.data
         if choose == 'users':
+            keyboard = [
+                [InlineKeyboardButton('🔙 بازگشت', callback_data='back')]
+            ]
             await query.answer(text='⏳ در حال آماده‌کردن فهرست کاربران...', show_alert=False)
             data = self.load_state()
             count = len(data)
@@ -608,6 +607,7 @@ class Arz:
 
             markup = ReplyKeyboardMarkup(keyboard_custom, resize_keyboard=True)
             await context.bot.send_message(chat_id=chat_id, text='✅ فهرست قیمت شخصی‌ات ساخته شد و به منو اضافه شد.', reply_markup=markup)
+            await query.delete_message()
             self.upload_data(self.personal, 'custom')
 
         elif choose == 'cancel':
@@ -626,7 +626,8 @@ class Arz:
                 keyboard_main = self.keyboard
 
             markup = ReplyKeyboardMarkup(keyboard_main, resize_keyboard=True)
-            await context.bot.send_message(chat_id=chat_id, text='❌ ساخت فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
+            await context.bot.send_message(chat_id=chat_id, text='❌ فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
+            await query.delete_message()
             self.upload_data(self.personal, 'custom')
 
         else:
@@ -1057,10 +1058,14 @@ class Arz:
         
         return html
 
-    async def custom_daily(self, context: ContextTypes.DEFAULT_TYPE):
+    async def custom_daily(self, context: ContextTypes.DEFAULT_TYPE, chat_id: int | None = None):
+        if chat_id is None and context.job is not None:
+            chat_id = context.job.chat_id
+
         data = await self.get_arz(MAIN_API)
-        if not data and context.job is not None:
-            await context.bot.send_message(context.job.chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
+        if not data:
+            if context.job is not None:
+                await context.bot.send_message(chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
             return None
         
         tether = data['crypto_prices']['items'][0]
@@ -1085,7 +1090,7 @@ class Arz:
         html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
         html += "<table striped bordered compact>"
         html += "<tr><th>نماد</th><th>عنوان</th><th>💵 نرخ فروش</th></tr>"
-        price = self.personal.get(str(context.job.chat_id), [])
+        price = self.personal.get(str(chat_id), [])
 
         for item in price:
             if item == 'tether':
@@ -1130,7 +1135,7 @@ class Arz:
                     <tg-button type="url" style="success" url="https://t.me/arzpricekshbot">ورود به ربات</tg-button>
                 </tg-button-row>
             """
-            await self.send_rich_message(context.job.chat_id, html)
+            await self.send_rich_message(chat_id, html)
             return None
         
         return html
@@ -1358,7 +1363,10 @@ class Arz:
                 return
 
             sent = await update.message.reply_text('⏳ در حال دریافت فهرست شخصی شما...')
-            html = await self.custom_daily(context)
+            html = await self.custom_daily(context, update.effective_chat.id)
+            if html is None:
+                await sent.edit_text('❌ دریافت اطلاعات فهرست شخصی ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.')
+                return
             await sent.edit_text('📨 در حال آماده سازی فهرست شخصی شما...')
 
         elif text == '🚗 خودرو های داخلی 🚗':
