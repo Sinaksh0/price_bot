@@ -1060,7 +1060,7 @@ class Arz:
 
     async def custom_daily(self, context: ContextTypes.DEFAULT_TYPE, chat_id: int | None = None):
         if str(chat_id) not in self.personal:
-            text = self.send_daily(context)
+            text = await self.send_daily(context)
             await self.send_rich_message(chat_id, text)
             return None
         
