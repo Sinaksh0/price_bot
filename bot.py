@@ -427,7 +427,7 @@ class Arz:
             })
 
         self.upload_data(set_hour, 'hours')
-        await update.message.reply_text(f'✅ گزارش خودکار با این ساعت‌ها تنظیم شد: {times}')
+        await update.message.reply_text('✅ گزارش خودکار تنظیم شد')
         return
 
     async def myschedule(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -541,7 +541,7 @@ class Arz:
 
         elif choose == 'tala':
             tala_list = [
-                [InlineKeyboardButton('💰 طلا 18 عیار', callback_data='gold'), InlineKeyboardButton('🥇 انس طلا', callback_data='global'), InlineKeyboardButton('🥈 انس نقره', callback_data='silver')],
+                [InlineKeyboardButton('🥈 انس نقره', callback_data='silver'), InlineKeyboardButton('🥇 انس طلا', callback_data='global'), InlineKeyboardButton('💰 طلا 18 عیار', callback_data='gold')],
                 [InlineKeyboardButton('❌ لغو', callback_data='cancel'), InlineKeyboardButton('✅ تایید', callback_data='done')],
                 [InlineKeyboardButton('🔙 بازگشت', callback_data='main')]
             ]
@@ -697,13 +697,13 @@ class Arz:
         await self.reaction(update, context)
         
         text = update.message.text
-
         if text == '/send':
             await update.message.reply_text('✍️ متن پیامت رو بعد از /send بنویس.\nنمونه: /send سلام، یک پیام دارم.')
             return
         
+        username = update.effective_user.username if update.effective_user.username else None
         msg = text.replace('/send', '').strip()
-        await context.bot.send_message(chat_id=ADMIN_ID, text=f'📨 پیام از کاربر:\n{update.effective_user.full_name} (<code>{update.effective_user.id}</code>)\nID: @{update.effective_user.username}\n\n{msg}', parse_mode='HTML')
+        await context.bot.send_message(chat_id=ADMIN_ID, text=f'📨 پیام از کاربر:\n{update.effective_user.full_name} (<code>{update.effective_user.id}</code>)\nID: @{username}\n\n{msg}', parse_mode='HTML')
         await update.message.reply_text('✅ پیامت برای مدیر فرستاده شد.')
 
     async def customize(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1059,37 +1059,18 @@ class Arz:
         return html
 
     async def custom_daily(self, context: ContextTypes.DEFAULT_TYPE, chat_id: int | None = None):
+        if chat_id is None and context.job is not None:
+            chat_id = context.job.chat_id
+
         if str(chat_id) not in self.personal:
             text = await self.send_daily(context)
             await self.send_rich_message(chat_id, text)
             return None
-        
-        if chat_id is None and context.job is not None:
-            chat_id = context.job.chat_id
 
         data = await self.get_arz(MAIN_API)
-        if not data:
-            if context.job is not None:
-                await context.bot.send_message(chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
+        if not data and context.job is not None:
+            await context.bot.send_message(chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
             return None
-        
-        tether = data['crypto_prices']['items'][0]
-        dollar = data['currency_prices']['items'][0]
-        eurro = data['currency_prices']['items'][1]
-        canada = data['currency_prices']['items'][6]
-        lir = data['currency_prices']['items'][3]
-        pond = data['currency_prices']['items'][4]
-        dinar = data['currency_prices']['items'][9]
-        oman = data['currency_prices']['items'][15]
-        arab = data['currency_prices']['items'][19]
-        derham = data['currency_prices']['items'][2]
-        emami = data['gold_prices']['items'][2]
-        azadi = data['gold_prices']['items'][3]
-        nim = data['gold_prices']['items'][4]
-        rob = data['gold_prices']['items'][5]
-        gold = data['gold_prices']['items'][0]
-        gold_global = data['gold_prices']['items'][7]
-        silver = data['gold_prices']['items'][8]
         
         html = "<h2>🧩 فهرست شخصی شما</h2>"
         html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
@@ -1099,38 +1080,55 @@ class Arz:
 
         for item in price:
             if item == 'tether':
+                tether = data['crypto_prices']['items'][0]
                 html += f"<tr align='center'><td>\U0001f4b8</td><td>تتر</td><td>{int(tether['price_toman']):,}</td></tr>"
             elif item == 'dollar':
+                dollar = data['currency_prices']['items'][0]
                 html += f"<tr align='center'><td>🇺🇸</td><td>دلار آمریکا</td><td>{int(dollar['sell_price']['value']):,}</td></tr>"
             elif item == 'eurro':
+                eurro = data['currency_prices']['items'][1]
                 html += f"<tr align='center'><td>🇪🇺</td><td>یورو اروپا</td><td>{int(eurro['sell_price']['value']):,}</td></tr>"
             elif item == 'derham':
+                derham = data['currency_prices']['items'][2]
                 html += f"<tr align='center'><td>🇦🇪</td><td>درهم امارات</td><td>{int(derham['sell_price']['value']):,}</td></tr>"
             elif item == 'canada':
+                canada = data['currency_prices']['items'][6]
                 html += f"<tr align='center'><td>🇨🇦</td><td>دلار کانادا</td><td>{int(canada['sell_price']['value']):,}</td></tr>"
             elif item == 'lir':
+                lir = data['currency_prices']['items'][3]
                 html += f"<tr align='center'><td>🇹🇷</td><td>لیر ترکیه</td><td>{int(lir['sell_price']['value']):,}</td></tr>"
             elif item == "pond":
+                pond = data['currency_prices']['items'][4]
                 html += f"<tr align='center'><td>🇬🇧</td><td>پوند انگلیس</td><td>{int(pond['sell_price']['value']):,}</td></tr>"
             elif item == "dinar":
+                dinar = data['currency_prices']['items'][9]
                 html += f"<tr align='center'><td>🇮🇶</td><td>دینار عراق</td><td>{int(dinar['sell_price']['value']):,}</td></tr>"
             elif item == "oman":
+                oman = data['currency_prices']['items'][15]
                 html += f"<tr align='center'><td>🇴🇲</td><td>ریال عمان</td><td>{int(oman['sell_price']['value']):,}</td></tr>"
             elif item == 'arab':
+                arab = data['currency_prices']['items'][19]
                 html += f"<tr align='center'><td>🇸🇦</td><td>ریال عربستان</td><td>{int(arab['sell_price']['value']):,}</td></tr>"
             elif item == 'emami':
+                emami = data['gold_prices']['items'][2]
                 html += f"<tr align='center'><td>🪙</td><td>سکه امامی</td><td>{int(emami['price']):,}</td></tr>"
             elif item == 'azadi':
+                azadi = data['gold_prices']['items'][3]
                 html += f"<tr align='center'><td>🪙</td><td>سکه بهار آزادی</td><td>{int(azadi['price']):,}</td></tr>"
             elif item == 'nim':
+                nim = data['gold_prices']['items'][4]
                 html += f"<tr align='center'><td>🪙</td><td>نیم سکه</td><td>{int(nim['price']):,}</td></tr>"
             elif item == 'rob':
+                rob = data['gold_prices']['items'][5]
                 html += f"<tr align='center'><td>🪙</td><td>ربع سکه</td><td>{int(rob['price']):,}</td></tr>"
             elif item == 'gold':
+                gold = data['gold_prices']['items'][0]
                 html += f"<tr align='center'><td>💰</td><td>طلای 18 عیار</td><td>{int(gold['price']):,}</td></tr>"
             elif item == 'global':
+                gold_global = data['gold_prices']['items'][7]
                 html += f"<tr align='center'><td>🥇</td><td>انس طلا</td><td>{gold_global['price']}</td></tr>"
             elif item == 'silver':
+                silver = data['gold_prices']['items'][8]
                 html += f"<tr align='center'><td>🥈</td><td>انس نقره</td><td>{silver['price']}</td></tr>"
         html += "</table>"
 
