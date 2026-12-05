@@ -1033,7 +1033,7 @@ class Arz:
             <table bordered striped compact>
                 <tr><th>نماد</th><th>عنوان</th><th>💵 نرخ فروش</th><th>⬆️ بیشینه</th><th>⬇️ کمینه</th><th>🫧 حباب</th></tr>
                 <tr align="center"><td>\U0001f4b8</td><td>تتر</td><td>{int(tether['price_toman']):,}</td><td>{tether_max:,}</td><td>{tether_min:,}</td><td>null</td></tr>
-                <tr align="center"><td>\U0001f4b5</td><<td>دلار</td><td>{int(dollar['sell_price']['value']):,}</td><td>{usd_max:,}</td><td>{usd_min:,}</td><td>null</td></tr>
+                <tr align="center"><td>\U0001f4b5</td><td>دلار</td><td>{int(dollar['sell_price']['value']):,}</td><td>{usd_max:,}</td><td>{usd_min:,}</td><td>null</td></tr>
                 <tr align="center"><td>💷</td><td>یورو</td><td>{int(eurro['sell_price']['value']):,}</td><td>{eur_max:,}</td><td>{eur_min:,}</td><td>null</td></tr>
                 <tr align="center"><td>🪙</td><td>سکه امامی</td><td>{int(seke_emami['price']):,}</td><td>{emami_max:,}</td><td>{emami_min:,}</td><td>{int(seke_emami['bubble']['amount']):,}</td></tr>
                 <tr align="center"><td>🪙</td><td>سکه بهار آزادی</td><td>{int(seke['price']):,}</td><td>{azadi_max:,}</td><td>{azadi_min:,}</td><td>{int(seke['bubble']['amount']):,}</td></tr>
