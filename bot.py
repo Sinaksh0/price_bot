@@ -7,7 +7,7 @@ import aiohttp
 import uuid
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from google import genai
 from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle, InputTextMessageContent, BotCommand
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, InlineQueryHandler, filters
@@ -20,7 +20,7 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
-VERSION = '5.1.2'
+VERSION = '5.2.0'
 
 class Arz:
     def __init__(self):
@@ -66,9 +66,10 @@ class Arz:
         ]
 
         self.customize_button = [
-            [InlineKeyboardButton('🪙 لیست سکه ها 🪙', callback_data='seke'), InlineKeyboardButton('💰 لیست طلا و نقره 🥈', callback_data='tala')],
-            [InlineKeyboardButton('💱 لیست ارزها 💱', callback_data='arz')],
-            [InlineKeyboardButton('❌ غیر فعال سازی فهرست شخصی ❌', callback_data='cancel')]
+            [InlineKeyboardButton('💱 ارزها', callback_data='arz')],
+            [InlineKeyboardButton('💰 طلا و نقره', callback_data='tala')],
+            [InlineKeyboardButton('🪙 سکه‌ها', callback_data='seke')],
+            [InlineKeyboardButton('✅ ثبت فهرست', callback_data='done'), InlineKeyboardButton('🗑️ لغو / حذف فهرست', callback_data='cancel')]
         ]
 
         self.inline_keyboard = [
@@ -77,27 +78,21 @@ class Arz:
 
     def load_state(self) -> list:
         url = 'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/users.json'
+        response = requests.get(url, timeout=15)
+        response.raise_for_status()
+
+        body = response.text.strip()
         try:
-            response = requests.get(url, timeout=15)
-            if response.status_code != 200:
-                return []
+            decrypted = self.fernet.decrypt(body.encode()).decode('utf-8')
+        except InvalidToken:
+            decoded = base64.b64decode(body, validate=True)
+            decrypted = self.fernet.decrypt(decoded).decode('utf-8')
 
-            body = response.text.strip()
-
-            try:
-                decrypt = self.fernet.decrypt(body).decode()
-                data = json.loads(decrypt)
-            except ValueError:
-                try:
-                    decoded = base64.b64decode(body)
-                    decrypt = self.fernet.decrypt(decoded).decode('utf-8')
-                    data = json.loads(decrypt)
-                except Exception:
-                    return []
-
-            return data["users"]
-        except requests.RequestException:
-            return []
+        data = json.loads(decrypted)
+        users = data['users']
+        if not isinstance(users, list):
+            raise ValueError("The user registry must contain a list under 'users'.")
+        return users
 
     def load_data(self, method: str):
         url = f'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/{method}.json'
@@ -544,9 +539,10 @@ class Arz:
             await query.answer(text='🔙 برگشت به منو اصلی', show_alert=False)
             await query.edit_message_text(
                 '🧩 فهرست قیمت دلخواهت را بساز!\n\n'
-                'روی گزینه‌هایی که می‌خواهی در فهرستت باشند بزن. '
-                'وقتی انتخابت تمام شد، «✅ تایید» را بزن تا فهرست ساخته شود.\n\n'
-                'اگر منصرف شدی، «❌ لغو» را بزن؛ یا برای غیر فعالسازی گزینه آخر را بزن.',
+                'دسته‌ها را باز کن و موارد دلخواهت را انتخاب کن؛ '
+                'برای برگشت به این صفحه، «↩️ بازگشت به دسته‌بندی‌ها» را بزن.\n\n'
+                'پس از پایان انتخاب، «✅ ثبت فهرست» را بزن. '
+                '«🗑️ لغو / حذف فهرست» انتخاب‌ها را لغو می‌کند و فهرست قبلی را هم حذف می‌کند.',
                 reply_markup=InlineKeyboardMarkup(self.customize_button))
 
         elif choose == 'arz':
@@ -556,33 +552,30 @@ class Arz:
                 [InlineKeyboardButton('🇨🇦 دلار کانادا', callback_data='canada'), InlineKeyboardButton('🇹🇷 لیر ترکیه', callback_data='lir')],
                 [InlineKeyboardButton('🇬🇧 پوند انگلیس', callback_data='pond'), InlineKeyboardButton('🇮🇶 دینار عراق', callback_data='dinar')],
                 [InlineKeyboardButton('🇴🇲 ریال عمان', callback_data='oman'), InlineKeyboardButton('🇸🇦 ریال عربستان', callback_data='arab')],
-                [InlineKeyboardButton('❌ لغو', callback_data='cancel'), InlineKeyboardButton('✅ تایید', callback_data='done')],
-                [InlineKeyboardButton('🔙 بازگشت', callback_data='main')]
+                [InlineKeyboardButton('↩️ بازگشت به دسته‌بندی‌ها', callback_data='main')]
             ]
 
             await query.answer(text='💱 انتخاب ارزها برای فهرست شخصی', show_alert=False)
-            await query.edit_message_text('💱 هر ارزی را از لیست انتخاب کن و در پایان گزینه <b>تایید</b> را بزن.\n\nیا اگه پشیمون شدی گزینه <b>لغو</b> را بزن.',
+            await query.edit_message_text('💱 موارد دلخواهت را انتخاب کن و با «↩️ بازگشت به دسته‌بندی‌ها» به منوی اصلی برگرد؛ آنجا «✅ ثبت فهرست» را بزن.',
                 parse_mode='HTML', reply_markup=InlineKeyboardMarkup(arz_list))
 
         elif choose == 'tala':
             tala_list = [
                 [InlineKeyboardButton('🥈 انس نقره', callback_data='silver'), InlineKeyboardButton('🥇 انس طلا', callback_data='global'), InlineKeyboardButton('💰 طلا 18 عیار', callback_data='gold')],
-                [InlineKeyboardButton('❌ لغو', callback_data='cancel'), InlineKeyboardButton('✅ تایید', callback_data='done')],
-                [InlineKeyboardButton('🔙 بازگشت', callback_data='main')]
+                [InlineKeyboardButton('↩️ بازگشت به دسته‌بندی‌ها', callback_data='main')]
             ]
             await query.answer(text='💰 انتخاب طلا برای فهرست شخصی', show_alert=False)
-            await query.edit_message_text('💰 هر کدام را از لیست انتخاب کن و در پایان گزینه <b>تایید</b> را بزن.\n\nیا اگه پشیمون شدی گزینه <b>لغو</b> را بزن.',
+            await query.edit_message_text('💰 موارد دلخواهت را انتخاب کن و با «↩️ بازگشت به دسته‌بندی‌ها» به منوی اصلی برگرد؛ آنجا «✅ ثبت فهرست» را بزن.',
                 parse_mode='HTML', reply_markup=InlineKeyboardMarkup(tala_list))
 
         elif choose == 'seke':
             seke_list = [
                 [InlineKeyboardButton('🪙 سکه امامی', callback_data='emami'), InlineKeyboardButton('🪙 سکه بهار آزادی', callback_data='azadi')],
                 [InlineKeyboardButton('🪙 نیم سکه', callback_data='nim'), InlineKeyboardButton('🪙 ربع سکه', callback_data='rob')],
-                [InlineKeyboardButton('❌ لغو', callback_data='cancel'), InlineKeyboardButton('✅ تایید', callback_data='done')],
-                [InlineKeyboardButton('🔙 بازگشت', callback_data='main')]
+                [InlineKeyboardButton('↩️ بازگشت به دسته‌بندی‌ها', callback_data='main')]
             ]
             await query.answer(text='🪙 انتخاب سکه برای فهرست شخصی', show_alert=False)
-            await query.edit_message_text('🪙 هر کدام را از لیست انتخاب کن و در پایان گزینه <b>تایید</b> را بزن.\n\nیا اگه پشیمون شدی گزینه <b>لغو</b> را بزن.',
+            await query.edit_message_text('🪙 موارد دلخواهت را انتخاب کن و با «↩️ بازگشت به دسته‌بندی‌ها» به منوی اصلی برگرد؛ آنجا «✅ ثبت فهرست» را بزن.',
                 parse_mode='HTML', reply_markup=InlineKeyboardMarkup(seke_list))
             
         elif choose in {'tether', 'dollar', 'eurro', 'derham', 'canada', 'lir', 'pond', 'dinar', 'oman', 'arab', 'gold', 'global', 'silver', 'emami', 'azadi', 'nim', 'rob'}:
@@ -658,6 +651,9 @@ class Arz:
             await query.answer(text='⚠️ این گزینه شناخته‌شده نیست.', show_alert=True)
 
     async def send_to_user(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if update.effective_chat.type != 'private' or update.effective_user.id != ADMIN_ID:
+            return
+        
         await self.reaction(update, context)
 
         text = update.message.text.strip() if update.message.text else ''
@@ -736,9 +732,10 @@ class Arz:
 
         await update.message.reply_text(
             '🧩 فهرست قیمت دلخواهت را بساز!\n\n'
-            'روی گزینه‌هایی که می‌خواهی در فهرستت باشند بزن. '
-            'وقتی انتخابت تمام شد، «✅ تایید» را بزن تا فهرست ساخته شود.\n\n'
-            'اگر منصرف شدی، «❌ لغو» را بزن؛ یا برای غیر فعالسازی گزینه آخر را بزن.',
+            'دسته‌ها را باز کن و موارد دلخواهت را انتخاب کن؛ '
+            'برای برگشت به این صفحه، «↩️ بازگشت به دسته‌بندی‌ها» را بزن.\n\n'
+            'پس از پایان انتخاب، «✅ ثبت فهرست» را بزن. '
+            '«🗑️ لغو / حذف فهرست» انتخاب‌ها را لغو می‌کند و فهرست قبلی را هم حذف می‌کند.',
             reply_markup=keyboard
         )
         return
