@@ -20,7 +20,7 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
-VERSION = '5.1.1'
+VERSION = '5.1.2'
 
 class Arz:
     def __init__(self):
@@ -240,9 +240,21 @@ class Arz:
         user = update.effective_user
 
         if chat.type == 'private' and user.id == ADMIN_ID:
-            keyboard = self.admin_keyborad
+            if str(ADMIN_ID) in self.personal:
+                custom = ['🧩 فهرست شخصی 🧩']
+                custom_admin = self.admin_keyborad.copy()
+                custom_admin.insert(1, custom)
+                keyboard = custom_admin
+            else:
+                keyboard = self.admin_keyborad
         else:
-            keyboard = self.keyboard
+            if str(chat.id) in self.personal:
+                custom = ['🧩 فهرست شخصی 🧩']
+                custom_keyboard = self.keyboard.copy()
+                custom_keyboard.insert(1, custom)
+                keyboard = custom_keyboard
+            else:
+                keyboard = self.keyboard
 
         if chat.type in ['group', 'supergroup']:
             name = chat.title
@@ -267,6 +279,7 @@ class Arz:
                 <li>🧮 تبدیل مبلغ ارز یا طلا به تومان؛ مثلاً <code>10 دلار</code></li>
                 <li>🤖 پرسیدن سؤال از هوش مصنوعی <b>Gemini</b>؛ پیامت رو همین‌جا بنویس</li>
                 <li>⏰ تنظیم گزارش خودکار قیمت با دستور <code>/set</code></li>
+                <li>🧩 فهرست قیمت های شخصی خود را با (/customize) بساز.</li>
             </ul>
 
             <h3>⚡ جست‌وجوی سریع در هر چت</h3>
@@ -289,9 +302,21 @@ class Arz:
         chat_id = chat.id
 
         if chat.type == 'private' and user.id == ADMIN_ID:
-            keyboard = self.admin_keyborad
+            if str(ADMIN_ID) in self.personal:
+                custom = ['🧩 فهرست شخصی 🧩']
+                custom_admin = self.admin_keyborad.copy()
+                custom_admin.insert(1, custom)
+                keyboard = custom_admin
+            else:
+                keyboard = self.admin_keyborad
         else:
-            keyboard = self.keyboard
+            if str(chat.id) in self.personal:
+                custom = ['🧩 فهرست شخصی 🧩']
+                custom_keyboard = self.keyboard.copy()
+                custom_keyboard.insert(1, custom)
+                keyboard = custom_keyboard
+            else:
+                keyboard = self.keyboard
 
         reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True).to_dict()
 
@@ -321,7 +346,7 @@ class Arz:
         <tr><th>🎯 کاربرد</th><th>⌨️ دستور</th></tr>
         <tr><td>🚀 شروع و نمایش منو</td><td>/start</td></tr>
         <tr><td>✨ قابلیت های ربات</td><td>/options</td></tr>
-        <tr><td>🧩 انتخاب موارد فهرست قیمت شخصی</td><td>/customize</td></tr>
+        <tr><td>🧩 انتخاب موارد فهرست قیمت های شخصی</td><td>/customize</td></tr>
         <tr><td>⏰ تنظیم گزارش خودکار</td><td>/set</td></tr>
         <tr><td>🗓️ دیدن ساعت‌های فعال</td><td>/myschedule</td></tr>
         <tr><td>⏸️ توقف گزارش زمان‌بندی‌شده</td><td>/unset</td></tr>
@@ -589,46 +614,45 @@ class Arz:
 
         elif choose == 'done':
             if not price:
+                self.personal.pop(str(chat_id), None)
                 await query.answer(text='⚠️ اول دست‌کم یک مورد را انتخاب کن.', show_alert=True)
-                return
-
-            await query.answer(text='✅ فهرست شخصی آماده شد.', show_alert=False)
-            self.personal[str(chat_id)] = price
-            custom = ['🧩 فهرست شخصی 🧩']
-
-            if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
-                custom_admin = self.admin_keyborad.copy()
-                custom_admin.insert(1, custom)
-                keyboard_custom = custom_admin
             else:
-                custom_user = self.keyboard.copy()
-                custom_user.insert(1, custom)
-                keyboard_custom = custom_user
+                await query.answer(text='✅ فهرست شخصی آماده شد.', show_alert=False)
+                self.personal[str(chat_id)] = price
+                custom = ['🧩 فهرست شخصی 🧩']
 
-            markup = ReplyKeyboardMarkup(keyboard_custom, resize_keyboard=True)
-            await context.bot.send_message(chat_id=chat_id, text='✅ فهرست قیمت شخصی‌ات ساخته شد و به منو اضافه شد.', reply_markup=markup)
-            await query.delete_message()
-            self.upload_data(self.personal, 'custom')
+                if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
+                    custom_admin = self.admin_keyborad.copy()
+                    custom_admin.insert(1, custom)
+                    keyboard_custom = custom_admin
+                else:
+                    custom_user = self.keyboard.copy()
+                    custom_user.insert(1, custom)
+                    keyboard_custom = custom_user
+
+                markup = ReplyKeyboardMarkup(keyboard_custom, resize_keyboard=True)
+                await context.bot.send_message(chat_id=chat_id, text='✅ فهرست قیمت شخصی‌ات ساخته شد و به منو اضافه شد.', reply_markup=markup)
+                await query.delete_message()
+                self.upload_data(self.personal, 'custom')
 
         elif choose == 'cancel':
             if not price:
                 self.personal.pop(str(chat_id), None)
                 await query.answer(text='⚠️ شما فهرست شخصی ندارید.', show_alert=True)
-                return
-
-            await query.answer(text='🗑️ انتخاب فهرست شخصی لغو شد.', show_alert=False)
-            self.personal.pop(str(chat_id), None)
-            price.clear()
-
-            if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
-                keyboard_main = self.admin_keyborad
             else:
-                keyboard_main = self.keyboard
+                await query.answer(text='🗑️ انتخاب فهرست شخصی لغو شد.', show_alert=False)
+                self.personal.pop(str(chat_id), None)
+                price.clear()
 
-            markup = ReplyKeyboardMarkup(keyboard_main, resize_keyboard=True)
-            await context.bot.send_message(chat_id=chat_id, text='❌ فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
-            await query.delete_message()
-            self.upload_data(self.personal, 'custom')
+                if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
+                    keyboard_main = self.admin_keyborad
+                else:
+                    keyboard_main = self.keyboard
+
+                markup = ReplyKeyboardMarkup(keyboard_main, resize_keyboard=True)
+                await context.bot.send_message(chat_id=chat_id, text='❌ فهرست شخصی لغو شد.\nهر زمان خواستی دوباره /customize را بفرست.', reply_markup=markup)
+                await query.delete_message()
+                self.upload_data(self.personal, 'custom')
 
         else:
             await query.answer(text='⚠️ این گزینه شناخته‌شده نیست.', show_alert=True)
@@ -1075,7 +1099,7 @@ class Arz:
         html = "<h2>🧩 فهرست شخصی شما</h2>"
         html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
         html += "<table striped bordered compact>"
-        html += "<tr><th>نماد</th><th>عنوان</th><th>💵 نرخ فروش</th></tr>"
+        html += "<tr><th>نماد</th><th>عنوان</th><th>نرخ فروش</th></tr>"
         price = self.personal.get(str(chat_id), [])
 
         for item in price:
@@ -1642,7 +1666,6 @@ class Arz:
         """
         await sent.delete()
         await self.send_rich_message(update.effective_chat.id, html)
-        return
 
 def auto_set_hours(job_queue):
     arz = Arz()
@@ -1655,10 +1678,9 @@ def auto_set_hours(job_queue):
                 job_queue.run_daily(arz.custom_daily, time=time(hour, minute, tzinfo=arz.tehran), chat_id=schedule['ID'], name=schedule['job_name'])
             else:
                 job_queue.run_daily(arz.send_daily, time=time(hour, minute, tzinfo=arz.tehran), chat_id=schedule['ID'], name=schedule['job_name'])
-
     return True
     
-async def post_init(application):
+async def post_init(application: ApplicationBuilder):
     data = auto_set_hours(application.job_queue)
 
     if data:
@@ -1668,8 +1690,8 @@ async def post_init(application):
 
     await application.bot.set_my_commands([
         BotCommand('start', '🚀 شروع و نمایش منو'),
-        BotCommand('options', '📋 معرفی آپشن‌های ربات'),
-        BotCommand('customize', '🧩 انتخاب موارد فهرست شخصی'),
+        BotCommand('options', '📋 معرفی قابلیت های ربات'),
+        BotCommand('customize', '🧩 ایجاد کردن فهرست قیمت های شخصی'),
         BotCommand('set', '⏰ تنظیم ساعت گزارش قیمت'),
         BotCommand('myschedule', '🗓️ دیدن ساعت‌های فعال'),
         BotCommand('unset', '⏸️ توقف گزارش زمان‌بندی‌شده'),
