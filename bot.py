@@ -27,8 +27,9 @@ class Arz:
         self.tehran = ZoneInfo("Asia/Tehran")
         self.fernet = Fernet(KEY)
         self.client = genai.Client(api_key=API_GEN)
-        self.set = self.load_data('hours')
+        self.set: dict = self.load_data('hours')
         self.personal: dict = self.load_data('custom')
+        self.data: dict = self.load_data('prices')
         self.chat = {}
 
         self.keyboard = [
@@ -173,20 +174,20 @@ class Arz:
             self.upload_github(users)
         return
     
-    async def get_arz(self, url):
+    async def get_arz(self, url) -> dict:
         timeout = aiohttp.ClientTimeout(total=10)
 
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(url) as result:
                 return await result.json()
 
-    async def get_car(self, url):
+    async def get_car(self, url) -> list:
         timeout = aiohttp.ClientTimeout(total=10)
 
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(url) as result:
                 response = await result.json()
-                return response['cars']
+                return response.get('cars', [])
 
     async def check_update(self, context: ContextTypes.DEFAULT_TYPE):
         users = self.load_state()
@@ -958,7 +959,6 @@ class Arz:
         return
     
     async def send_daily(self, context: ContextTypes.DEFAULT_TYPE):
-        self.data = self.load_data('prices')
         data = await self.get_arz(MAIN_API)
         oil = await self.get_arz(OIL)
         if (not data or not oil) and context.job is not None:
@@ -1087,7 +1087,13 @@ class Arz:
             text = await self.send_daily(context)
             await self.send_rich_message(chat_id, text)
             return None
-
+        
+        price = self.personal.get(str(chat_id), [])
+        if not price:
+            if context.job is not None:
+                await context.bot.send_message(chat_id, '❌ فهرست شخصی شما خالی است.\n\nبرای تنظیم دوباره دستور زیر را بفرست:\n/customize')
+            return None
+        
         data = await self.get_arz(MAIN_API)
         if not data and context.job is not None:
             await context.bot.send_message(chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
@@ -1097,7 +1103,6 @@ class Arz:
         html += f"<p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>"
         html += "<table striped bordered compact>"
         html += "<tr><th>نماد</th><th>عنوان</th><th>نرخ فروش</th></tr>"
-        price = self.personal.get(str(chat_id), [])
 
         for item in price:
             if item == 'tether':
@@ -1206,11 +1211,9 @@ class Arz:
 
         try:
             data = await self.get_arz(MAIN_API)
-            self.data = self.load_data('prices')
             if not data:
                 await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
                 return
-            
         except requests.exceptions.RequestException:
             await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
             return
@@ -1409,9 +1412,21 @@ class Arz:
 
         elif text in '🔙 بازگشت':
             if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
-                keyboard = self.admin_keyborad
+                if str(ADMIN_ID) in self.personal:
+                    custom = ['🧩 فهرست شخصی 🧩']
+                    custom_admin = self.admin_keyborad.copy()
+                    custom_admin.insert(1, custom)
+                    keyboard = custom_admin
+                else:
+                    keyboard = self.admin_keyborad
             else:
-                keyboard = self.keyboard
+                if str(update.effective_chat.id) in self.personal:
+                    custom = ['🧩 فهرست شخصی 🧩']
+                    custom_keyboard = self.keyboard.copy()
+                    custom_keyboard.insert(1, custom)
+                    keyboard = custom_keyboard
+                else:
+                    keyboard = self.keyboard
             await update.message.reply_text(
                 "🏠 به منوی اصلی برگشتی.",
                 reply_markup=ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
@@ -1433,6 +1448,10 @@ class Arz:
             url = cars.get(text)
             try:
                 data = await self.get_car(f'{CAR_API}/dakheli/{url}')
+                if not data:
+                    await sent.delete()
+                    await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
+                    return
             except requests.exceptions.RequestException:
                 await sent.delete()
                 await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
@@ -1481,6 +1500,10 @@ class Arz:
             url = cars.get(text)
             try:
                 data = await self.get_car(f'{CAR_API}/varedati/{url}')
+                if not data:
+                    await sent.delete()
+                    await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
+                    return
             except requests.exceptions.RequestException:
                 await sent.delete()
                 await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
