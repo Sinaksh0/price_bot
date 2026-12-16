@@ -20,7 +20,7 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
-VERSION = '5.2.0'
+VERSION = '5.5.0'
 
 class Arz:
     def __init__(self):
@@ -51,7 +51,7 @@ class Arz:
 
         self.carkeyboard = [
             ['هیوندای', 'کیا', 'تویوتا'],
-            ['بنز', 'بی ام و', 'فولکس واگن'],
+            ['بنز', 'BMW', 'فولکس واگن'],
             ['مزدا', 'ولوو', 'آئودی'],
             ['نیسان', 'هوندا', 'میتسوبیشی'],
             ['MG', 'BYD', 'GAC'],
@@ -197,12 +197,10 @@ class Arz:
         full_prompt = f"""
                 آپدیت نسخه v{VERSION} منتشر شد.
                 قابلیت ها :
-                1. منو دستور /customize باز طراحی و دسته بندی شد.
-                2. از این پس اگر کاربر فهرست شخصی داشت، گزارش خودکار براساس (فهرست شخصی) خواهد بود. در عیر اینصورت بر اساس (خلاصه قیمت ها) خواهد بود.
-                نکته: اگه کاربر فهرست شخصی اش فعال است، مجدد گزارش خودکار را با دستور /set فعال کند.
-                مثال برای فعالسازی: /set 12 13:35 19 21:15
-                هر تعداد ساعت میتونه وارد کنه.
-                این قابلیت ها رو به کاربر با مثال توضیح بده
+                1. وبسایت قیمت نما آماده شد!!!
+                هم اکنون میتوان به وبسایت به آدرس: https://sinaksh0.github.io/qeimatnama/ دسترسی داشت.
+                به زودی وبسایت به ربات متصل خواهد شد...
+                نکته: اگر قیمت ها بارگزاری نشد، از فیلتر شکن استفاده کنید.
                 ⚠️ قوانین مهم نگارشی:
                 1. به هیچ وجه از علامت ستاره (* یا **) برای بولد کردن یا لیست‌سازی استفاده نکن.
                 2. اگر خواسته‌ایی چیزی را برجسته کنی یا تیتربندی کنی، از اعداد یا ایموجی‌ها استفاده کن و به جای ستاره از تگ‌های HTML مثل <b>متن</b> بهره ببر.
@@ -272,9 +270,9 @@ class Arz:
             <ul>
                 <li>💱 دیدن قیمت لحظه‌ای ارز، طلا و انواع سکه</li>
                 <li>🚗 بررسی قیمت خودروهای داخلی و وارداتی</li>
-                <li>🧮 تبدیل مبلغ ارز یا طلا به تومان؛ مثلاً <code>10 دلار</code></li>
+                <li>🧮 تبدیل مبلغ ارز یا طلا به تومان؛ مثلاً <b>10 دلار</b></li>
                 <li>🤖 پرسیدن سؤال از هوش مصنوعی <b>Gemini</b>؛ پیامت رو همین‌جا بنویس</li>
-                <li>⏰ تنظیم گزارش خودکار قیمت با دستور <code>/set</code></li>
+                <li>⏰ تنظیم گزارش خودکار قیمت با دستور /set</li>
                 <li>🧩 فهرست قیمت های شخصی خود را با (/customize) بساز.</li>
             </ul>
 
@@ -284,7 +282,8 @@ class Arz:
             <p>👇 از دکمه‌های منو شروع کن یا برای دیدن راهنمای کامل، /options رو بفرست.</p>
 
             <tg-button-row>
-                <tg-button type="url" style="success" url="https://t.me/SI_KSH">پشتیبانی ربات</tg-button>
+                <tg-button type="url" style="danger" url="https://t.me/SI_KSH">پشتیبانی ربات</tg-button>
+                <tg-button type="url" style="success" url="https://sinaksh0.github.io/qeimatnama/">وبسایت قیمت‌نما</tg-button>
             </tg-button-row>
         """
 
@@ -321,12 +320,11 @@ class Arz:
         html = f"""
             <h1>🆕 نسخه: v{VERSION}</h1>
 
-            <h2>🔎 جست‌وجو و اشتراک قیمت با Inline Mode</h2>
-            <p>دکمه «🔎 جستجو سریع در چت» را بزن. می‌تونی جست‌وجو رو در همین گفتگو انجام بدی یا چت دیگری رو برای اشتراک نتیجه انتخاب کنی؛ بعد نامی مثل «دلار»، «طلا» یا «سکه» رو جست‌وجو و نتیجهٔ دلخواه رو انتخاب کن.</p>
-
-            <p>🚀 اکنون <b>Google Gemini</b> به آپشن های ربات مسلط است و تاریخچه هر کاربر را فراموش نمی‌کند.</p>
-
-            <p>📋 برای توضیحات بیشتر، /options رو بفرست. از دکمه‌های منو هم می‌تونی شروع کنی. 🌟</p>
+            <h2>🚀 وبسایت ربات آماده شد</h2>
+            <p>آدرس ربات:</p>
+            <ul>
+                <li>sinaksh0.github.io/qeimatnama/</li>
+            </ul>
         """
 
         await self.send_rich_message(chat_id, html, reply_markup)
@@ -377,7 +375,8 @@ class Arz:
             </table>
 
             <tg-button-row>
-                <tg-button type="url" style="success" url="https://t.me/SI_KSH">پشتیبانی ربات</tg-button>
+                <tg-button type="url" style="danger" url="https://t.me/SI_KSH">پشتیبانی ربات</tg-button>
+                <tg-button type="url" style="success" url="https://sinaksh0.github.io/qeimatnama/">وبسایت قیمت‌نما</tg-button>
             </tg-button-row>
         """
 
@@ -1059,9 +1058,9 @@ class Arz:
                 <tr align="center"><td>🪙</td><td>سکه امامی</td><td>{int(seke_emami['price']):,}</td><td>{emami_max:,}</td><td>{emami_min:,}</td><td>{int(seke_emami['bubble']['amount']):,}</td></tr>
                 <tr align="center"><td>🪙</td><td>سکه بهار آزادی</td><td>{int(seke['price']):,}</td><td>{azadi_max:,}</td><td>{azadi_min:,}</td><td>{int(seke['bubble']['amount']):,}</td></tr>
                 <tr align="center"><td>💰</td><td>طلای 18 عیار</td><td>{int(tala_18['price']):,}</td><td>{tala_max:,}</td><td>{tala_min:,}</td><td>{int(tala_18['bubble']['amount']):,}</td></tr>
-                <tr align="center"><td>🥇</td><td>انس طلا</td><td>{gold_global['price']}</td><td>{global_max}</td><td>{global_min}</td><td>null</td></tr>
-                <tr align="center"><td>🥈</td><td>انس نقره</td><td>{silver['price']}</td><td>{silver_max}</td><td>{silver_min}</td><td>null</td></tr>
-                <tr align="center"><td>🛢️</td><td>{oil['name']}</td><td>{oil['price']}</td><td>{oil['high']}</td><td>{oil['low']}</td><td>null</td></tr>
+                <tr align="center"><td>🥇</td><td>انس طلا</td><td>${gold_global['price']}</td><td>{global_max}</td><td>{global_min}</td><td>null</td></tr>
+                <tr align="center"><td>🥈</td><td>انس نقره</td><td>${silver['price']}</td><td>{silver_max}</td><td>{silver_min}</td><td>null</td></tr>
+                <tr align="center"><td>🛢️</td><td>{oil['name']}</td><td>${oil['price']}</td><td>{oil['high']}</td><td>{oil['low']}</td><td>null</td></tr>
             </table>
         """
 
@@ -1071,7 +1070,7 @@ class Arz:
         if context.job is not None:
             html += """
                 <tg-button-row>
-                    <tg-button type="url" style="success" url="https://t.me/arzpricekshbot">ورود به ربات</tg-button>
+                    <tg-button type="url" style="success" url="https://sinaksh0.github.io/qeimatnama/">وبسایت قیمت‌نما</tg-button>
                 </tg-button-row>
             """
             await self.send_rich_message(context.job.chat_id, html)
@@ -1161,7 +1160,7 @@ class Arz:
         if context.job is not None:
             html += """
                 <tg-button-row>
-                    <tg-button type="url" style="success" url="https://t.me/arzpricekshbot">ورود به ربات</tg-button>
+                    <tg-button type="url" style="success" url="https://sinaksh0.github.io/qeimatnama/">وبسایت قیمت‌نما</tg-button>
                 </tg-button-row>
             """
             await self.send_rich_message(chat_id, html)
@@ -1473,7 +1472,7 @@ class Arz:
                 </table>
             """
 
-        elif text in ['هیوندای', 'کیا', 'تویوتا', 'بنز', 'بی ام و', 'فولکس واگن', 'مزدا', 'ولوو', 'آئودی', 'نیسان', 'هوندا', 'میتسوبیشی', 'MG', 'BYD', 'GAC', 'چانگان', 'ونوسیا', 'اشکودا']:
+        elif text in ['هیوندای', 'کیا', 'تویوتا', 'بنز', 'BMW', 'فولکس واگن', 'مزدا', 'ولوو', 'آئودی', 'نیسان', 'هوندا', 'میتسوبیشی', 'MG', 'BYD', 'GAC', 'چانگان', 'ونوسیا', 'اشکودا']:
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت خودروها...')
 
             cars = {
@@ -1481,7 +1480,7 @@ class Arz:
                 'کیا': 'kia',
                 'تویوتا': 'toyota',
                 'بنز': 'benz',
-                'بی ام و': 'bmw',
+                'BMW': 'bmw',
                 'فولکس واگن': 'volkswagen',
                 'مزدا': 'mazda',
                 'ولوو': 'volvo',
@@ -1681,7 +1680,7 @@ class Arz:
         
         html += """
             <tg-button-row>
-                <tg-button type="url" style="success" url="https://t.me/arzpricekshbot">ورود به ربات</tg-button>
+                <tg-button type="url" style="success" url="https://sinaksh0.github.io/qeimatnama/">وبسایت قیمت‌نما</tg-button>
             </tg-button-row>
         """
         await sent.delete()
