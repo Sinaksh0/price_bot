@@ -79,7 +79,7 @@ class Arz:
         ]
 
         self.webapp_keyboard = InlineKeyboardMarkup([
-            InlineKeyboardButton('📊 باز کردن قیمت‌نما (Mini App)', web_app=WebAppInfo(url=MINI_APP_URL))
+            [InlineKeyboardButton('📊 باز کردن قیمت‌نما (Mini App)', web_app=WebAppInfo(url=MINI_APP_URL))]
         ])
 
     def load_state(self) -> list:
