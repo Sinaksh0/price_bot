@@ -78,6 +78,10 @@ class Arz:
             [InlineKeyboardButton('📊 تعداد کاربران 📊', callback_data='users')]
         ]
 
+        self.webapp_keyboard = InlineKeyboardMarkup([
+            InlineKeyboardButton('📊 باز کردن قیمت‌نما (Mini App)', web_app=WebAppInfo(url=MINI_APP_URL))
+        ])
+
     def load_state(self) -> list:
         url = 'https://raw.githubusercontent.com/Sinaksh0/warp-config/refs/heads/main/users.json'
         response = requests.get(url, timeout=15)
@@ -203,12 +207,13 @@ class Arz:
                 حالا دکمه‌ی منوی پایین تلگرام با عنوان «Open WebApp» سایت را به‌صورت کامل داخل ربات و Mini App باز می‌کند.
                 کاربر بدون خروج از تلگرام میتواند نرخ لحظه‌ای ارز، طلا، سکه و خودرو را در بخش‌های مختلف مشاهده کند.
                 در مرورگر معمولی همین صفحه با نام سایت قابل دسترس است و لینک ورود به ربات و تلگرام شخصی هم حفظ شده‌اند.
+                علاوه بر دکمه منوی پایین، با هر درخواست کاربر دکمه (📊 باز کردن قیمت‌نما (Mini App)) برای دسترسی بهتر نمایش داده خواهد شد. روی همین پیام تستش کن
                 نکته: اگر قیمت ها بارگزاری نشد، از فیلتر شکن استفاده کنید.
                 ⚠️ قوانین مهم نگارشی:
                 1. به هیچ وجه از علامت ستاره (* یا **) برای بولد کردن یا لیست‌سازی استفاده نکن.
                 2. اگر خواسته‌ایی چیزی را برجسته کنی یا تیتربندی کنی، از اعداد یا ایموجی‌ها استفاده کن و به جای ستاره از تگ‌های HTML مثل <b>متن</b> بهره ببر.
                 3. توضیح کوتاه و دوستانه بنویس؛ قابلیت جدید را «Mini App تلگرام قیمت‌نما» معرفی کن.
-                4. نحوه‌ی استفاده را واضح توضیح بده: روی دکمه‌ی «Open WebApp» در منوی تلگرام بزنید یا این آدرس را باز کنید.
+                4. همه قابلیت هایی که بهت گفتم رو به کاربر توضیح بده
         """
         try: 
             result = await self.client.aio.interactions.create(model='gemini-3.5-flash-lite', input=full_prompt)
@@ -227,7 +232,7 @@ class Arz:
             try:
                 await context.bot.send_message(
                     chat_id=user['ID'],
-                    text=text, parse_mode='HTML')
+                    text=text, parse_mode='HTML', reply_markup=self.webapp_keyboard)
                 new_users.append(user)
 
             except Exception:
@@ -1082,7 +1087,7 @@ class Arz:
                     <tg-button type="url" style="success" url="https://sinaksh0.github.io/qeimatnama/">وبسایت قیمت‌نما</tg-button>
                 </tg-button-row>
             """
-            await self.send_rich_message(context.job.chat_id, html)
+            await self.send_rich_message(context.job.chat_id, html, self.webapp_keyboard.to_dict())
             return None
         
         return html
@@ -1093,7 +1098,7 @@ class Arz:
 
         if str(chat_id) not in self.personal:
             text = await self.send_daily(context)
-            await self.send_rich_message(chat_id, text)
+            await self.send_rich_message(chat_id, text, self.webapp_keyboard.to_dict())
             return None
         
         price = self.personal.get(str(chat_id), [])
@@ -1172,7 +1177,7 @@ class Arz:
                     <tg-button type="url" style="success" url="https://sinaksh0.github.io/qeimatnama/">وبسایت قیمت‌نما</tg-button>
                 </tg-button-row>
             """
-            await self.send_rich_message(chat_id, html)
+            await self.send_rich_message(chat_id, html, self.webapp_keyboard.to_dict())
             return None
         
         return html
@@ -1642,6 +1647,7 @@ class Arz:
                 " حالا دکمه‌ی منوی پایین تلگرام با عنوان «Open WebApp» سایت را به‌صورت کامل داخل ربات و Mini App باز می‌کند.\n"
                 "کاربر بدون خروج از تلگرام میتواند نرخ لحظه‌ای ارز، طلا، سکه و خودرو را در بخش‌های مختلف مشاهده کند.\n"
                 "در مرورگر معمولی همین صفحه با نام سایت قابل دسترس است و لینک ورود به ربات و تلگرام شخصی هم حفظ شده‌اند.\n"
+                "دکمه ورود به مینی اپ در هر درخواست کاربر برای دسترسی راحت تر نمایش داده خواهد شد\n"
                 "نکته: اگر سایت و یا mini app تلگرام باز نشد، از فیلتر شکن استفاده کنید..\n"
                 "قوانین:\n"
                 "1. اگر سوال مربوط به بازار و قیمت بود از نرخ‌ها استفاده کن، وگرنه متناسب با سوال یا جیز هایی که از قابلیت های ربات بلدی پاسخ بده.\n"
@@ -1698,7 +1704,7 @@ class Arz:
             </tg-button-row>
         """
         await sent.delete()
-        await self.send_rich_message(update.effective_chat.id, html)
+        await self.send_rich_message(update.effective_chat.id, html, self.webapp_keyboard.to_dict())
 
 def auto_set_hours(job_queue):
     arz = Arz()
