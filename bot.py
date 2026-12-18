@@ -9,7 +9,7 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 from cryptography.fernet import Fernet, InvalidToken
 from google import genai
-from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle, InputTextMessageContent, BotCommand
+from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle, InputTextMessageContent, BotCommand, MenuButtonWebApp, WebAppInfo
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, InlineQueryHandler, filters
 
 MAIN_API = os.getenv('Main_API')
@@ -20,6 +20,7 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
+MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
 VERSION = '5.5.0'
 
 class Arz:
@@ -197,21 +198,29 @@ class Arz:
         full_prompt = f"""
                 آپدیت نسخه v{VERSION} منتشر شد.
                 قابلیت ها :
-                1. وبسایت قیمت نما آماده شد!!!
-                هم اکنون میتوان به وبسایت به آدرس: https://sinaksh0.github.io/qeimatnama/ دسترسی داشت.
-                به زودی وبسایت به ربات متصل خواهد شد...
+                1. Mini App تلگرام قیمت‌نما آماده شد.
+                آدرس صفحه‌ی وب: https://sinaksh0.github.io/qeimatnama/
+                حالا دکمه‌ی منوی پایین تلگرام با عنوان «📊 قیمت‌نما» سایت را به‌صورت کامل داخل ربات و Mini App باز می‌کند.
+                کاربر بدون خروج از تلگرام میتواند نرخ لحظه‌ای ارز، طلا، سکه و خودرو را در بخش‌های مختلف مشاهده کند.
+                در مرورگر معمولی همین صفحه با نام سایت قابل دسترس است و لینک ورود به ربات و تلگرام شخصی هم حفظ شده‌اند.
                 نکته: اگر قیمت ها بارگزاری نشد، از فیلتر شکن استفاده کنید.
                 ⚠️ قوانین مهم نگارشی:
                 1. به هیچ وجه از علامت ستاره (* یا **) برای بولد کردن یا لیست‌سازی استفاده نکن.
                 2. اگر خواسته‌ایی چیزی را برجسته کنی یا تیتربندی کنی، از اعداد یا ایموجی‌ها استفاده کن و به جای ستاره از تگ‌های HTML مثل <b>متن</b> بهره ببر.
+                3. توضیح کوتاه و دوستانه بنویس؛ قابلیت جدید را «Mini App تلگرام قیمت‌نما» معرفی کن.
+                4. نحوه‌ی استفاده را واضح توضیح بده: روی دکمه‌ی «📊 قیمت‌نما» در منوی تلگرام بزنید یا این آدرس را باز کنید.
         """
         try: 
             result = await self.client.aio.interactions.create(model='gemini-3.5-flash-lite', input=full_prompt)
             text = result.output_text
         except Exception:
             text = (f'✨ آپدیت نسخه‌ی جدید v{VERSION} منتشر شد.\n\n'
-                '🔄 برای دریافت آخرین تغییرات، دستور زیر را بفرستید:\n'
-                '/update'
+                '📱 Mini App تلگرام «قیمت‌نما» هم‌اکنون آماده است.\n'
+                'از دکمه‌ی «📊 قیمت‌نما» در منوی پایین تلگرام وارد صفحه شوید و '
+                'بدون خروج از ربات، قیمت ارز، طلا، سکه و خودرو را مشاهده کنید.\n\n'
+                '🌐 لینک مستقیم:\n'
+                'https://sinaksh0.github.io/qeimatnama/\n\n'
+                'برای دریافت آخرین تغییرات، دستور <b>/update</b> را بفرستید.'
             )
         new_users = []
         for user in users:
@@ -1717,6 +1726,12 @@ async def post_init(application: ApplicationBuilder):
         BotCommand('send', '📨 ارسال پیام به مدیر'),
         BotCommand('help', '📋 راهنمای دستورها')
     ])
+    await application.bot.set_chat_menu_button(
+        menu_button=MenuButtonWebApp(
+            text='📊 قیمت‌نما',
+            web_app=WebAppInfo(url=MINI_APP_URL)
+        )
+    )
     
 
 if __name__ == '__main__':
@@ -1739,6 +1754,6 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_once(arz.check_update, when=5)
+    #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
