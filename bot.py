@@ -1405,7 +1405,7 @@ class Arz:
             sent = await update.message.reply_text('⏳ در حال دریافت فهرست شخصی شما...')
             html = await self.custom_daily(context, update.effective_chat.id)
             if html is None:
-                await sent.edit_text('❌ دریافت اطلاعات فهرست شخصی ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.')
+                await sent.edit_text('❌ فهرست شخصی شما خالی است.\n\nبرای تنظیم دوباره دستور زیر را بفرست:\n/customize')
                 return
             await sent.edit_text('📨 در حال آماده سازی فهرست شخصی شما...')
 
@@ -1704,7 +1704,10 @@ class Arz:
             </tg-button-row>
         """
         await sent.delete()
-        await self.send_rich_message(update.effective_chat.id, html, self.webapp_keyboard.to_dict())
+        if update.effective_chat.type in ['group', 'supergroup']:
+            await self.send_rich_message(update.effective_chat.id, html)
+        else:
+            await self.send_rich_message(update.effective_chat.id, html, self.webapp_keyboard.to_dict())
 
 def auto_set_hours(job_queue):
     arz = Arz()
@@ -1765,6 +1768,6 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_once(arz.check_update, when=5)
+    #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
