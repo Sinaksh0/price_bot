@@ -21,7 +21,7 @@ BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
 MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
-VERSION = '6.0.0'
+VERSION = '6.0.1'
 
 class Arz:
     def __init__(self):
@@ -163,22 +163,6 @@ class Arz:
         requests.put(url, headers=headers, json=body, timeout=20)
         return
     
-    def check_user(self, name: str, chat_id: int):
-        users = self.load_state()
-        flag = True
-        for id in users:
-            if chat_id == id['ID']:
-                flag = False
-                break
-        
-        if flag:
-            users.append({
-                "Name": name,
-                "ID": chat_id
-            })
-            self.upload_github(users)
-        return
-    
     async def get_arz(self, url) -> dict:
         timeout = aiohttp.ClientTimeout(total=10)
 
@@ -243,9 +227,27 @@ class Arz:
 
         return
 
+    def check_user(self, name: str, chat_id: int, username: str):
+        users = self.load_state()
+        flag = True
+        for id in users:
+            if chat_id == id['ID']:
+                flag = False
+                break
+        
+        if flag:
+            users.append({
+                "Name": name,
+                "ID": chat_id,
+                "Username": username
+            })
+            self.upload_github(users)
+        return
+    
     async def start(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat = update.effective_chat
         user = update.effective_user
+        username = user.username or "None"
 
         if chat.type == 'private' and user.id == ADMIN_ID:
             if str(ADMIN_ID) in self.personal:
@@ -302,7 +304,7 @@ class Arz:
         """
 
         await self.send_rich_message(chat.id, html, reply_markup)
-        self.check_user(name, chat.id)
+        self.check_user(name, chat.id, username)
         return
 
     async def update(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -519,8 +521,7 @@ class Arz:
         query = update.callback_query
         if query is None:
             return
-
-        message_id = query.message.message_id
+        
         chat_id = update.effective_chat.id
         if str(chat_id) in self.personal:
             price: list = self.personal.get(str(chat_id), [])
@@ -533,6 +534,8 @@ class Arz:
             keyboard = [
                 [InlineKeyboardButton('🔙 بازگشت', callback_data='back')]
             ]
+
+            message_id = query.message.message_id
             await query.answer(text='⏳ در حال آماده‌کردن فهرست کاربران...', show_alert=False)
             data = self.load_state()
             count = len(data)
@@ -540,7 +543,7 @@ class Arz:
             message += '<h2>📋 فهرست کاربران</h2>\n\n'
             message += '<ol>'
             for user in data:
-                message += f'<li>{user['Name']} (->) <code>{user['ID']}</code></li>'
+                message += f'<li>{user['Name']} | <code>{user['ID']}</code> | @{user.get("Username", "None")}</li>'
             message += '</ol>'
             await self.send_rich_message(chat_id, message, InlineKeyboardMarkup(keyboard).to_dict(), 'editMessageText', message_id, False)
 
