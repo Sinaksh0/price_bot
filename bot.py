@@ -268,11 +268,7 @@ class Arz:
 
         reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True).to_dict()
 
-        await context.bot.set_message_reaction(chat_id=update.message.chat_id,
-                message_id=update.message.message_id,
-                reaction=['\U0001f60d']
-            )
-        
+        await self.reaction(update, context, '\U0001f60d')
         html = f"""
             <h1>سلام {name} عزیز! 👋</h1>
             <p>به <b>قیمت‌نما</b> خوش اومدی؛ همراه هوشمندت برای پیگیری بازار و پاسخ به سؤال‌هات. 🌟</p>
@@ -1214,10 +1210,17 @@ class Arz:
         return
 
     async def reaction(self, update: Update, context: ContextTypes.DEFAULT_TYPE, reaction: str = '\U0001f44d'):
-        await context.bot.set_message_reaction(chat_id=update.message.chat_id,
-            message_id=update.message.message_id,
-            reaction=[reaction]
-        )
+        try:
+            await context.bot.set_message_reaction(chat_id=update.message.chat_id,
+                message_id=update.message.message_id,
+                reaction=[reaction]
+            )
+        except:
+            await context.bot.set_message_reaction(chat_id=update.message.chat_id,
+                message_id=update.message.message_id,
+                reaction=['\U0001f44d']
+            )
+            await context.bot.send_message(ADMIN_ID, f'Invalod reaction:\n{reaction}')
     
     async def take_price(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = update.message.text
@@ -1667,22 +1670,28 @@ class Arz:
                 f"نسخه ربات قیمت‌نما: v{VERSION}\n"
                 "تو مشاور مالی ربات قیمت‌نما هستی.\n"
                 f"نام کاربر: {name_user}\n"
-                "قابلیت‌های ربات و راهنمای استفاده:\n"
-                "1. گزارش خودکار قیمت: کاربر با دستور /set هر تعداد ساعت‌ را به وقت تهران تنظیم می‌کند؛ "
-                "مثال: /set 8:15 10:35 18 22. گزارش در همان گفتگو ارسال می‌شود. "
-                "برای دیدن ساعت‌های ثبت‌شده /myschedule و برای لغو گزارش خودکار همان گفتگو /unset را بفرستد.\n"
-                "نکته: اگه کاربر فهرست شخصی فعال داشت، (فهرست شخصی) اتومات ارسال میشه. در غیر این صورت (خلاصه قیمت ها) اتومات ارسال میشه.\n"
-                "2. Inline Mode: کاربر در هر چت عبارت @arzpricekshbot را همراه کلیدواژه‌ای مثل دلار، تتر، یورو، طلا یا سکه وارد می‌کند "
-                "و نتیجه را برای اشتراک‌گذاری انتخاب می‌کند. بدون کلیدواژه، همه گزینه‌ها نمایش داده می‌شوند.\n"
-                "3. مبدل ارز و طلا: کاربر دکمه «🧮 مبدل ارز و طلا به تومان 🧮» را می‌زند و سپس مقدار و مورد را می‌فرستد؛ "
+                "مجموعه قابلیت‌های ربات و راهنمای استفاده:\n"
+                "ویژگی های نسخه v1.0.0 ربات:\n"
+                "1. کاربر میتونه با دستور /send نظرات، پیشنهادات خود را به مالک از طریق ربات انتقال دهد.\n"
+                "مثال: /send سلام این یک پیام برای مدیر است.\n"
+                "پس از ارسال مدیر میتونه از طریق ربات  به کاربر جواب بده.\n"
+                "2. مبدل ارز و طلا: کاربر دکمه «🧮 مبدل ارز و طلا به تومان 🧮» را می‌زند و سپس مقدار و مورد را می‌فرستد؛ "
                 "نمونه‌های پشتیبانی‌شده: 10 دلار، 25 یورو، 30 ریال عمان، 30 گرم طلا یا 50.25 گرم یا 20.5 طلا. "
                 "محاسبه با نرخ دریافتی از API انجام می‌شود و نتیجه به تومان است.\n"
                 "اگر کاربر درباره این قابلیت‌ها سؤال کرد، فقط همین رفتار و دستورهای واقعی را توضیح بده. "
                 "ادعا نکن که خودت می‌توانی زمان‌بندی را تنظیم یا لغو کنی؛ کاربر باید دستور مربوط را اجرا کند.\n"
-                "4. کاربر میتونه با دستور /send نظرات، پیشنهادات خود را به مالک از طریق ربات انتقال دهد.\n"
-                "مثال: /send سلام این یک پیام برای مدیر است.\n"
-                "پس از ارسال مدیر میتونه از طریق ربات  به کاربر جواب بده.\n"
-                "5.قابلیت شخصی سازی فهرست قیمت ها اضافه شده!\n"
+                "ویژگی های نسخه v2.0.0 ربات:\n"
+                "3. گزارش خودکار قیمت: کاربر با دستور /set هر تعداد ساعت‌ را به وقت تهران تنظیم می‌کند؛ "
+                "مثال: /set 8:15 10:35 18 22. گزارش در همان گفتگو ارسال می‌شود. "
+                "برای دیدن ساعت‌های ثبت‌شده /myschedule و برای لغو گزارش خودکار همان گفتگو /unset را بفرستد.\n"
+                "نکته: اگه کاربر فهرست شخصی فعال داشت، (فهرست شخصی) اتومات ارسال میشه. در غیر این صورت (خلاصه قیمت ها) اتومات ارسال میشه.\n"
+                "ویژگی های نسخه v3.0.0 ربات:\n"
+                "4. Inline Mode: کاربر در هر چت عبارت @arzpricekshbot را همراه کلیدواژه‌ای مثل دلار، تتر، یورو، طلا یا سکه وارد می‌کند "
+                "و نتیجه را برای اشتراک‌گذاری انتخاب می‌کند. بدون کلیدواژه، همه گزینه‌ها نمایش داده می‌شوند.\n"
+                "ویژگی های نسخه v4.0.0 ربات:\n"
+                "5. هوش مصنوعی GEMINI (یعنی خودت) اضافه شد. برای دسترسی بهتر و تعامل با کاربران."
+                "ویژگی های نسخه v5.0.0 ربات:\n"
+                "6.قابلیت شخصی سازی فهرست قیمت ها اضافه شده!\n"
                 "کاربر با ارسال دستور /customize میتونه از لیست موارد دلخواه را انتخاب کنه و پس از اتمام گزینه (تایید) را بزنه\n"
                 "پس از تایید گزینه جدید برایش نمایش داده میشود.\n"
                 "برای لغو یا حذف فهرست شخصی از همان کامند استفاده کنه و گزینه لغو را بزنه.\n"
@@ -1734,19 +1743,13 @@ class Arz:
             if user_id not in self.chat:
                 self.chat[user_id] = self.client.chats.create(model='gemini-3.5-flash-lite', config={'system_instruction': instruction})
 
-            full_prompt = (
-                f"نرخ‌های لحظه‌ای بازار:\n{prices}\n\n"
-                f"سوال کاربر: {text}"
-            )
+            full_prompt = f"نرخ‌های لحظه‌ای بازار:\n{prices}\n\nسوال کاربر: {text}"
 
             chat = self.chat[user_id]
             send_message = await update.message.reply_text('🤖 در حال دریافت پاسخ از Gemini...')
 
-            try:
-                res = await self.client.aio.interactions.create(model='gemini-3.5-flash-lite', input=system_instruction)
-                reaction = res.output_text
-            except:
-                reaction = '\U0001f44d'
+            res = await self.client.aio.interactions.create(model='gemini-3.5-flash-lite', input=system_instruction)
+            reaction = res.output_text
             await self.reaction(update, context, reaction)
 
             try:
@@ -1844,6 +1847,6 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_once(arz.check_update, when=5)
+    #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
