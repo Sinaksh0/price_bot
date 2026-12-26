@@ -9,7 +9,7 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 from cryptography.fernet import Fernet, InvalidToken
 from google import genai
-from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle, InputTextMessageContent, BotCommand, MenuButtonWebApp, WebAppInfo
+from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle, InputTextMessageContent, BotCommand, WebAppInfo
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, InlineQueryHandler, filters
 
 MAIN_API = os.getenv('Main_API')
@@ -21,7 +21,7 @@ BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
 MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
-VERSION = '6.1.0'
+VERSION = '6.1.1'
 
 class Arz:
     def __init__(self):
@@ -31,6 +31,7 @@ class Arz:
         self.set: dict = self.load_data('hours')
         self.personal: dict = self.load_data('custom')
         self.data: dict = self.load_data('prices')
+        self.users: list = self.load_state()
         self.chat = {}
 
         self.keyboard = [
@@ -179,8 +180,7 @@ class Arz:
                 return response.get('cars', [])
 
     async def check_update(self, context: ContextTypes.DEFAULT_TYPE):
-        users = self.load_state()
-        if not users:
+        if not self.users:
             return
 
         full_prompt = f"""
@@ -195,7 +195,6 @@ class Arz:
                 1. به هیچ وجه از علامت ستاره (* یا **) برای بولد کردن یا لیست‌سازی استفاده نکن.
                 2. اگر خواسته‌ایی چیزی را برجسته کنی یا تیتربندی کنی، از اعداد یا ایموجی‌ها استفاده کن و به جای ستاره از تگ‌های HTML مثل <b>متن</b> بهره ببر.
                 3. همه قابلیت هایی که بهت گفتم رو با مثال به کاربر توضیح بده
-                4. به کاربر بگو که همین الان تستش کنه.
         """
         try: 
             result = await self.client.aio.interactions.create(model='gemini-3.5-flash-lite', input=full_prompt)
@@ -206,35 +205,32 @@ class Arz:
             )
             
         new_users = []
-        for user in users:
+        for user in self.users:
             try:
-                await context.bot.send_message(
-                    chat_id=user['ID'],
-                    text=text, parse_mode='HTML')
+                await context.bot.send_message(chat_id=user['ID'], text=text, parse_mode='HTML')
                 new_users.append(user)
-
             except Exception:
                 pass
 
-        if new_users != users:
+        if new_users != self.users:
+            self.users = new_users
             self.upload_github(new_users)
         return
 
     def check_user(self, name: str, chat_id: int, username: str):
-        users = self.load_state()
         flag = True
-        for id in users:
+        for id in self.users:
             if chat_id == id['ID']:
                 flag = False
                 break
         
         if flag:
-            users.append({
+            self.users.append({
                 "Name": name,
                 "ID": chat_id,
                 "Username": username
             })
-            self.upload_github(users)
+            self.upload_github(self.users)
             return flag
 
         return flag
@@ -242,7 +238,8 @@ class Arz:
     async def start(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat = update.effective_chat
         user = update.effective_user
-        username = user.username or "None"
+        username = user.username or None
+        username_text = f'@{username}' if username else 'Not Found'
 
         if chat.type == 'private' and user.id == ADMIN_ID:
             if str(ADMIN_ID) in self.personal:
@@ -295,9 +292,8 @@ class Arz:
         """
 
         await self.send_rich_message(chat.id, html, reply_markup)
-        result = self.check_user(name, chat.id, username)
+        result = self.check_user(name, chat.id, username_text)
         if result:
-            username_text = f'@{username}' if username else 'ندارد'
             await context.bot.send_message(
                 chat_id=ADMIN_ID,
                 text=(f'🎉 <b>عضو جدید ربات</b>\n\n'
@@ -536,13 +532,13 @@ class Arz:
 
             message_id = query.message.message_id
             await query.answer(text='⏳ در حال آماده‌کردن فهرست کاربران...', show_alert=False)
-            data = self.load_state()
-            count = len(data)
+            count = len(self.users)
             message = f'<h1>👥 تعداد کاربران ثبت‌شده: {count}</h1>\n'
             message += '<h2>📋 فهرست کاربران</h2>\n\n'
             message += '<ol>'
-            for user in data:
-                message += f'<li>{user['Name']} | <code>{user['ID']}</code> | @{user.get("Username", "None")}</li>'
+            for user in self.users:
+                username = f"@{user.get("Username")}" if user.get("Username") != 'Not Found' else 'Not Found'
+                message += f'<li>{user['Name']} | <code>{user['ID']}</code> | {username}</li>'
             message += '</ol>'
             await self.send_rich_message(chat_id, message, InlineKeyboardMarkup(keyboard).to_dict(), 'editMessageText', message_id, False)
 
@@ -701,10 +697,9 @@ class Arz:
             text = f'📨 پیام از مدیر برای شما:\n\n{msg}'
 
         if target.lower() == 'all':
-            users = self.load_state()
             sent = 0
             failed = 0
-            for user in users:
+            for user in self.users:
                 chat_id = user.get('ID')
                 if chat_id is None:
                     continue
