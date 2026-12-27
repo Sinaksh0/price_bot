@@ -1232,6 +1232,8 @@ class Arz:
         if text is None:
             return None
 
+        await self.chat_action_apply(update)
+        
         try:
             data = await self.get_arz(MAIN_API)
             if not data:
@@ -1242,8 +1244,6 @@ class Arz:
         except requests.exceptions.RequestException:
             await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
             return
-
-        await self.chat_action_apply(update)
 
         if text == '💱 قیمت ارز ها 💱':
             await self.reaction(update, context)
