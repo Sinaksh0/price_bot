@@ -11,6 +11,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from google import genai
 from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle, InputTextMessageContent, BotCommand, WebAppInfo
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, InlineQueryHandler, filters
+from telegram.constants import ChatAction
 
 MAIN_API = os.getenv('Main_API')
 CAR_API = os.getenv('Car_API')
@@ -21,14 +22,14 @@ BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
 MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
-VERSION = '6.1.1'
+VERSION = '6.2.0'
 
 class Arz:
     def __init__(self):
         self.tehran = ZoneInfo("Asia/Tehran")
         self.fernet = Fernet(KEY)
         self.client = genai.Client(api_key=API_GEN)
-        self.set: dict = self.load_data('hours')
+        self.set: list = self.load_data('hours')
         self.personal: dict = self.load_data('custom')
         self.data: dict = self.load_data('prices')
         self.users: list = self.load_state()
@@ -234,12 +235,15 @@ class Arz:
             return flag
 
         return flag
-    
+
+    async def chat_action_apply(self, update: Update):
+        await update.get_bot().send_chat_action(update.effective_chat.id, ChatAction.TYPING)
+
     async def start(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat = update.effective_chat
         user = update.effective_user
-        username = user.username or None
-        username_text = f'@{username}' if username else 'Not Found'
+        username = user.username if user.username else 'Not Found'
+        await self.chat_action_apply(update)
 
         if chat.type == 'private' and user.id == ADMIN_ID:
             if str(ADMIN_ID) in self.personal:
@@ -292,16 +296,16 @@ class Arz:
         """
 
         await self.send_rich_message(chat.id, html, reply_markup)
-        result = self.check_user(name, chat.id, username_text)
+        result = self.check_user(name, chat.id, username)
         if result:
             await context.bot.send_message(
                 chat_id=ADMIN_ID,
                 text=(f'🎉 <b>عضو جدید ربات</b>\n\n'
                       f'👤 <b>نام:</b> {name}\n'
-                      f'🔗 <b>یوزرنیم:</b> {username_text}\n'
+                      f'🔗 <b>یوزرنیم:</b> @{username}\n'
                       f'🆔 <b>شناسه کاربر:</b> <code>{chat.id}</code>\n\n'
                       '✅ به ربات پیوست.'),
-                parse_mode='HTML'
+                parse_mode='HTML', message_effect_id='5046509860389126442'
             )
 
     async def update(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -342,6 +346,7 @@ class Arz:
         return
 
     async def help(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
         chat_id = update.effective_chat.id
 
@@ -363,6 +368,7 @@ class Arz:
         return
 
     async def options(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
         chat_id = update.effective_chat.id
 
@@ -395,6 +401,7 @@ class Arz:
         return
 
     async def set_hours(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
         
         if len(context.args) == 0:
@@ -444,29 +451,28 @@ class Arz:
         else:
             name = update.effective_user.full_name
 
-        set_hour = self.load_data('hours')
-        for set in set_hour:
+        for set in self.set:
             if set['ID'] == update.effective_chat.id:
                 set['Hours'] = times
                 break
         else:
-            set_hour.append({
+            self.set.append({
                 'Name': name,
                 'Hours': times,
                 'ID': update.effective_chat.id,
                 'job_name': job_name
             })
 
-        self.upload_data(set_hour, 'hours')
-        await update.message.reply_text('✅ گزارش خودکار تنظیم شد')
+        self.upload_data(self.set, 'hours')
+        await update.message.reply_text('✅ گزارش خودکار تنظیم شد', message_effect_id='5046509860389126442')
         return
 
     async def myschedule(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
-        user_hour = self.load_data('hours')
 
         flag = True
-        for user in user_hour:
+        for user in self.set:
             if user['ID'] == update.effective_chat.id:
                 text = '🗓️ <b>ساعت‌های گزارش خودکار شما:</b>\n\n'
                 for hour, minute in user['Hours']:
@@ -477,9 +483,10 @@ class Arz:
         if flag:
             text = 'ℹ️ هنوز گزارشی زمان‌بندی نشده.\nبرای انتخاب ساعت‌ها، دستور /set رو بفرست.'
 
-        await update.message.reply_text(text=text, parse_mode='HTML')
+        await update.message.reply_text(text=text, parse_mode='HTML', message_effect_id='5104841245755180586')
         
     async def unset_hours(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
 
         job_name = f'chat_id_{update.effective_chat.id}'
@@ -491,18 +498,17 @@ class Arz:
         for job in context.job_queue.get_jobs_by_name(job_name):
             job.schedule_removal()
 
-        set_hour = self.load_data('hours')
-
-        for user in set_hour:
+        for user in self.set:
             if user['job_name'] == job_name:
-                set_hour.remove(user)
+                self.set.remove(user)
                 break
 
-        self.upload_data(set_hour, 'hours')
+        self.upload_data(self.set, 'hours')
         await update.message.reply_text('⏸️ ارسال خودکار گزارش برای این گفتگو متوقف شد.')
         return
 
     async def admin_panel(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         if update.effective_chat.type != 'private' or update.effective_user.id != ADMIN_ID:
             return
 
@@ -665,7 +671,8 @@ class Arz:
     async def send_to_user(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if update.effective_chat.type != 'private' or update.effective_user.id != ADMIN_ID:
             return
-        
+
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
 
         text = update.message.text.strip() if update.message.text else ''
@@ -724,6 +731,7 @@ class Arz:
             await update.message.reply_text('⚠️ گیرنده رو با «all» یا یک آیدی عددی مشخص کن.\nنمونه: /manager all سلام')
 
     async def send_to_manager(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
         
         text = update.message.text
@@ -731,12 +739,13 @@ class Arz:
             await update.message.reply_text('✍️ متن پیامت رو بعد از /send بنویس.\nنمونه: /send سلام، یک پیام دارم.')
             return
         
-        username = update.effective_user.username if update.effective_user.username else None
+        username = f'@{update.effective_user.username}' if update.effective_user.username else 'Not Found'
         msg = text.replace('/send', '').strip()
-        await context.bot.send_message(chat_id=ADMIN_ID, text=f'📨 پیام از کاربر:\n{update.effective_user.full_name} (<code>{update.effective_user.id}</code>)\nID: @{username}\n\n{msg}', parse_mode='HTML')
+        await context.bot.send_message(chat_id=ADMIN_ID, text=f'📨 پیام از کاربر:\n{update.effective_user.full_name} (<code>{update.effective_user.id}</code>)\nID: {username}\n\n{msg}', parse_mode='HTML')
         await update.message.reply_text('✅ پیامت برای مدیر فرستاده شد.')
 
     async def customize(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
         keyboard = InlineKeyboardMarkup(self.customize_button)
 
@@ -746,8 +755,7 @@ class Arz:
             'برای برگشت به این صفحه، «↩️ بازگشت به دسته‌بندی‌ها» را بزن.\n\n'
             'پس از پایان انتخاب، «✅ ثبت فهرست» را بزن. '
             '«🗑️ لغو / حذف فهرست» انتخاب‌ها را لغو می‌کند و فهرست قبلی را هم حذف می‌کند.',
-            reply_markup=keyboard
-        )
+            reply_markup=keyboard)
         return
     
     async def inline_query_handler(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -946,9 +954,10 @@ class Arz:
                 )
             )
 
-        await update.inline_query.answer(query_list, cache_time=1)
+        await update.inline_query.answer(query_list)
 
     async def inlinemode(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self.chat_action_apply(update)
         await self.reaction(update, context)
         keyboard = [
             [InlineKeyboardButton("🔎 جستجو سریع با دوستان 🔎", switch_inline_query="")],
@@ -1233,7 +1242,9 @@ class Arz:
         except requests.exceptions.RequestException:
             await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
             return
-        
+
+        await self.chat_action_apply(update)
+
         if text == '💱 قیمت ارز ها 💱':
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت‌ها...')
@@ -1697,6 +1708,7 @@ class Arz:
                 "دکمه ورود به مینی اپ در هر درخواست قیمت کاربر برای دسترسی راحت تر نمایش داده خواهد شد\n"
                 "نکته: اگر سایت و یا mini app تلگرام باز نشد، از فیلتر شکن استفاده کنید..\n"
                 "8. اکنون ربات به هر پیام کاربر پیام واکنش هوشمند می‌دهد.\n"
+                "9. ربات به برخی از پیام های خودافکت می‌دهد برای زیبایی.\n"
                 "قوانین:\n"
                 "1. اگر سوال مربوط به بازار و قیمت بود از نرخ‌ها استفاده کن، وگرنه متناسب با سوال یا جیز هایی که از قابلیت های ربات بلدی پاسخ بده.\n"
                 "2. به کاربر سلام نکن اگه سلام نفرستاد.\n"
