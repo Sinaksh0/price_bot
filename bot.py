@@ -995,6 +995,10 @@ class Arz:
     
     async def send_daily(self, context: ContextTypes.DEFAULT_TYPE):
         oil = await self.get_arz(OIL)
+
+        if context.job is not None:
+            self.price = await self.get_arz(MAIN_API)
+
         if (not self.price or not oil) and context.job is not None:
             await context.bot.send_message(context.job.chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
             return None
@@ -1122,6 +1126,9 @@ class Arz:
             await self.send_rich_message(chat_id, text, self.webapp_keyboard.to_dict())
             return None
         
+        if context.job is not None:
+            self.price = await self.get_arz(MAIN_API)
+
         price = self.personal.get(str(chat_id), [])
         if not price:
             if context.job is not None:
