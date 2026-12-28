@@ -34,7 +34,8 @@ class Arz:
         self.data: dict = self.load_data('prices')
         self.users: list = self.load_state()
         self.chat = {}
-
+        self.price = {}
+        
         self.keyboard = [
             ['💱 خلاصه قیمت ها 🪙'],
             ['🪙 قیمت سکه 🪙', '💰 قیمت طلا 💰'],
@@ -1864,7 +1865,7 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_repeating(arz.get_data_from_API, interval=600, name='call_api_for_10m')
+    application.job_queue.run_repeating(arz.get_data_from_API, interval=600, first=3, name='call_api_for_10m')
     #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
