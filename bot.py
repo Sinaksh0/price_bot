@@ -183,12 +183,13 @@ class Arz:
                 response = await result.json()
                 return response.get('cars', [])
 
-    async def get_data_from_API(self, context: ContextTypes.DEFAULT_TYPE):
+    async def get_data_from_API(self, context: ContextTypes.DEFAULT_TYPE | None = None):
         try:
             self.price = await self.get_arz(MAIN_API)
         except Exception as e:
             self.price = {}
-            await context.bot.send_message(ADMIN_ID, f'Error for getting prices:\n\n{str(e)}')
+            if context is not None:
+                await context.bot.send_message(ADMIN_ID, f'Error for getting prices:\n\n{str(e)}')
 
     async def check_update(self, context: ContextTypes.DEFAULT_TYPE):
         if not self.users:
@@ -1269,8 +1270,8 @@ class Arz:
             await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
             return
         
-        arz = self.price['currency_prices']['items']
-        zivar = self.price['gold_prices']['items']
+        arz = self.price.get('currency_prices', {}).get('items', [])
+        zivar = self.price.get('gold_prices', {}).get('items', [])
 
         if message_user.text == '💱 قیمت ارز ها 💱':
             await self.reaction(update, context)
@@ -1753,19 +1754,22 @@ class Arz:
                 if buf is not None:
                     buf.close()
                 
-            tether = self.price['crypto_prices']['items'][0]['price_toman']
-            dollar = self.price['currency_prices']['items'][0]['sell_price']['value']
-            eurro = self.price['currency_prices']['items'][1]['sell_price']['value']
-            seke_emami = self.price['gold_prices']['items'][2]['price']
-            tala_18 = self.price['gold_prices']['items'][0]['price']
+            if self.price:
+                tether = self.price['crypto_prices']['items'][0]['price_toman']
+                dollar = self.price['currency_prices']['items'][0]['sell_price']['value']
+                eurro = self.price['currency_prices']['items'][1]['sell_price']['value']
+                seke_emami = self.price['gold_prices']['items'][2]['price']
+                tala_18 = self.price['gold_prices']['items'][0]['price']
 
-            prices = (
-                f"تتر: {int(tether):,}\n"
-                f"دلار: {int(dollar):,}\n"
-                f"یورو: {int(eurro):,}\n"
-                f"سکه امامی: {int(seke_emami):,}\n"
-                f"طلا ۱۸: {int(tala_18):,}"
-            )
+                prices = (
+                    f"تتر: {int(tether):,}\n"
+                    f"دلار: {int(dollar):,}\n"
+                    f"یورو: {int(eurro):,}\n"
+                    f"سکه امامی: {int(seke_emami):,}\n"
+                    f"طلا ۱۸: {int(tala_18):,}"
+                )
+            else:
+                prices = "اطلاعات لحظه‌ای بازار فعلاً در دسترس نیست."
 
             user_id = update.effective_user.id
             name_user = update.effective_user.full_name
@@ -1928,6 +1932,13 @@ def auto_set_hours(job_queue, arz):
     
 async def post_init(application: ApplicationBuilder):
     arz = application.bot_data['arz']
+    await arz.get_data_from_API()
+    application.job_queue.run_repeating(
+        arz.get_data_from_API,
+        interval=600,
+        first=600,
+        name='call_api_for_10m'
+    )
     data = auto_set_hours(application.job_queue, arz)
 
     if data:
@@ -1969,7 +1980,6 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler((filters.TEXT | filters.PHOTO | filters.Document.ALL) & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_repeating(arz.get_data_from_API, interval=600, first=1, name='call_api_for_10m')
     #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
