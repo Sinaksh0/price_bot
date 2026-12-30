@@ -1493,7 +1493,7 @@ class Arz:
             )
             return
 
-        elif message_user.text in '🔙 بازگشت':
+        elif message_user.text == '🔙 بازگشت':
             await self.reaction(update, context)
             if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
                 if str(ADMIN_ID) in self.personal:
