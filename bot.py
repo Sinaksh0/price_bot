@@ -1264,6 +1264,7 @@ class Arz:
         ):
             return None
 
+        text_value = message_user.text or ""
         await self.chat_action_apply(update)
 
         if not self.price:
@@ -1618,9 +1619,9 @@ class Arz:
                 parse_mode='HTML')
             return
         
-        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+دلار\s*', message_user.text):
+        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+دلار\s*', text_value):
             await self.reaction(update, context)
-            normalized_text = message_user.text.translate(str.maketrans(
+            normalized_text = text_value.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
@@ -1634,9 +1635,9 @@ class Arz:
             )
             return
                 
-        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+یورو\s*', message_user.text):
+        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+یورو\s*', text_value):
             await self.reaction(update, context)
-            normalized_text = message_user.text.translate(str.maketrans(
+            normalized_text = text_value.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
@@ -1650,9 +1651,9 @@ class Arz:
             )
             return
 
-        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:گرم(?:\s+طلا)?|طلا)\s*', message_user.text):
+        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:گرم(?:\s+طلا)?|طلا)\s*', text_value):
             await self.reaction(update, context)
-            normalized_text = message_user.text.translate(str.maketrans(
+            normalized_text = text_value.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
@@ -1666,9 +1667,9 @@ class Arz:
             )
             return
 
-        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:ریال(?:\s+عمان)?|عمان)\s*', message_user.text):
+        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:ریال(?:\s+عمان)?|عمان)\s*', text_value):
             await self.reaction(update, context)
-            normalized_text = message_user.text.translate(str.maketrans(
+            normalized_text = text_value.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
