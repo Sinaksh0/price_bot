@@ -5,10 +5,12 @@ import base64
 import re
 import aiohttp
 import uuid
+import io
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
-from cryptography.fernet import Fernet, InvalidToken
 from google import genai
+from google.genai import types
+from cryptography.fernet import Fernet, InvalidToken
 from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle, InputTextMessageContent, BotCommand, WebAppInfo
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, InlineQueryHandler, filters
 from telegram.constants import ChatAction
@@ -22,7 +24,7 @@ BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
 MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
-VERSION = '6.3.0'
+VERSION = '6.4.0'
 
 class Arz:
     def __init__(self):
@@ -195,22 +197,31 @@ class Arz:
         full_prompt = f"""
                 آپدیت نسخه v{VERSION} منتشر شد.
                 قابلیت ها :
-                1. اکنون ربات به پیام های شما ری‌اکشن های هوشمند میدهد تا تعامل با ربات بهتر شود.
-                2. اکنون Mini App فقط با هر درخواست کاربر نمایش داده می‌شود.
-                دکمه ورود از گوشه سمت چپ حذف شد تا منو (menue) دستورات ربات پنهان نشود.
-                3. اضافه شدن اطلاعات قیمتی (آبشده مثقال طلا) به لیست طلا
-                4. اضافه شدن اطلاعات قیمتی (سکه گرمی) به لیست سک ها
+                1. پشتیبانی هوش مصنوعی از عکس و فایل اضافه شد.
+                کاربر می‌تواند عکس، PDF، فایل متنی، CSV، JSON، HTML، Word، Excel یا PowerPoint را برای ربات بفرستد.
+                برای عکس، کاربر می‌تواند کپشن یا دستور بفرستد؛ مثلاً «متن داخل عکس را بخوان»، «جدول را استخراج کن»، «این نمودار را تحلیل کن» یا «این عکس را ترجمه کن».
+                برای فایل، کاربر می‌تواند درخواست کند فایل خلاصه شود، متن یا جدول استخراج شود، مقایسه انجام شود، تحلیل شود یا به فرمتی دیگر تبدیل شود.
+                اگر کاربر کپشن ننویسد، هوش مصنوعی خود عکس یا فایل را تحلیل می‌کند و پاسخ مفید می‌دهد.
+                برای فایل‌های نامشخص یا غیرقابل‌خواندن، ربات علت را صریح می‌گوید و از کاربر می‌خواهد فایل قابل‌خواندن‌تر یا نوع پشتیبانی‌شده بفرستد.
+                نرخ‌های لحظه‌ای بازار فقط برای سوال‌های مرتبط با بازار و قیمت استفاده می‌شوند؛ تحلیل عمومی عکس یا فایل از نرخ‌های بازار استفاده نمی‌کند مگر کاربر صریحاً قیمت یا مقایسه‌ی بازار را بخواهد.
+                نکته: فعلا برای ارسال عکس، به صورت تکی پشتیبانی میشود. یعنی کاربر اگه چند عکس دارد باید دونه به دونه فرستاده شود تا تحلیل شود.
                 ⚠️ قوانین مهم نگارشی و توضیحی:
                 1. به هیچ وجه از علامت ستاره (* یا **) برای بولد کردن یا لیست‌سازی استفاده نکن.
                 2. اگر خواسته‌ایی چیزی را برجسته کنی یا تیتربندی کنی، از اعداد یا ایموجی‌ها استفاده کن و به جای ستاره از تگ‌های HTML مثل <b>متن</b> بهره ببر.
                 3. همه قابلیت هایی که بهت گفتم رو با مثال به کاربر توضیح بده
+                4. قابلیت عکس و فایل را با مثال کوتاه و کاربردی معرفی کن؛ یک مثال برای عکس و یک مثال برای فایل بزن.
+                5. توضیح بده که کاربر می‌تواند عکس یا فایل را همراه کپشن بفرستد یا فقط فایل را بفرستد تا هوش مصنوعی خودش تحلیل کند.
         """
         try: 
             result = await self.client.aio.interactions.create(model='gemini-3.5-flash-lite', input=full_prompt)
             text = result.output_text
         except Exception:
             text = (f'✨ آپدیت نسخه‌ی جدید v{VERSION} منتشر شد.\n\n'
-                'دستور زیر را بفرستید:\n/update'
+                '📷🗂️ پشتیبانی هوش مصنوعی از عکس و فایل اضافه شد.\n'
+                'می‌توانید عکس، PDF، TXT، CSV، JSON، HTML، Word، Excel یا PowerPoint را همراه کپشن بفرستید؛ '
+                'مثلاً «متن داخل عکس را بخوان» یا «این فایل را خلاصه کن».\n\n'
+                'اگر کپشن ننویسید، هوش مصنوعی خود عکس یا فایل را تحلیل می‌کند و پاسخ مفید می‌دهد.\n\n'
+                'برای دریافت آخرین تغییرات، دستور <b>/update</b> را بفرستید.'
             )
             
         new_users = []
@@ -996,9 +1007,6 @@ class Arz:
     async def send_daily(self, context: ContextTypes.DEFAULT_TYPE):
         oil = await self.get_arz(OIL)
 
-        if context.job is not None:
-            self.price = await self.get_arz(MAIN_API)
-
         if (not self.price or not oil) and context.job is not None:
             await context.bot.send_message(context.job.chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
             return None
@@ -1125,9 +1133,6 @@ class Arz:
             text = await self.send_daily(context)
             await self.send_rich_message(chat_id, text, self.webapp_keyboard.to_dict())
             return None
-        
-        if context.job is not None:
-            self.price = await self.get_arz(MAIN_API)
 
         price = self.personal.get(str(chat_id), [])
         if not price:
@@ -1249,9 +1254,13 @@ class Arz:
             await context.bot.send_message(ADMIN_ID, f'Invalod reaction:\n{reaction}')
     
     async def take_price(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        text = update.message.text
+        message_user = update.message
 
-        if text is None:
+        if (
+            message_user.text is None
+            and not message_user.photo
+            and not message_user.document
+        ):
             return None
 
         await self.chat_action_apply(update)
@@ -1263,7 +1272,7 @@ class Arz:
         arz = self.price['currency_prices']['items']
         zivar = self.price['gold_prices']['items']
 
-        if text == '💱 قیمت ارز ها 💱':
+        if message_user.text == '💱 قیمت ارز ها 💱':
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت‌ها...')
             
@@ -1305,7 +1314,7 @@ class Arz:
                 </table>
             """
             
-        elif text == '🪙 قیمت سکه 🪙':
+        elif message_user.text == '🪙 قیمت سکه 🪙':
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت سکه‌ها...')
 
@@ -1381,7 +1390,7 @@ class Arz:
             if flag:
                 self.upload_data(self.data, 'prices')
             
-        elif text == '💰 قیمت طلا 💰':
+        elif message_user.text == '💰 قیمت طلا 💰':
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت طلا...')
 
@@ -1447,14 +1456,14 @@ class Arz:
             if flag:
                 self.upload_data(self.data, 'prices')
             
-        elif text == '💱 خلاصه قیمت ها 🪙':
+        elif message_user.text == '💱 خلاصه قیمت ها 🪙':
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال آماده‌سازی خلاصه‌ی بازار...')
 
             html = await self.send_daily(context)
             await sent.edit_text('📨 در حال آماده‌سازی گزارش...')
 
-        elif text == '🧩 فهرست شخصی 🧩':
+        elif message_user.text == '🧩 فهرست شخصی 🧩':
             await self.reaction(update, context)
 
             if str(update.effective_chat.id) not in self.personal:
@@ -1468,7 +1477,7 @@ class Arz:
                 return
             await sent.edit_text('📨 در حال آماده سازی فهرست شخصی شما...')
 
-        elif text == '🚗 خودرو های داخلی 🚗':
+        elif message_user.text == '🚗 خودرو های داخلی 🚗':
             await self.reaction(update, context)
             await update.message.reply_text(
                 "🚗 فهرست خودروهای داخلی\nیکی از گزینه‌ها را انتخاب کن:",
@@ -1476,7 +1485,7 @@ class Arz:
             )
             return
         
-        elif text == '🚗 خودرو های وارداتی 🚗':
+        elif message_user.text == '🚗 خودرو های وارداتی 🚗':
             await self.reaction(update, context)
             await update.message.reply_text(
                 "🚙 فهرست خودروهای وارداتی\nیکی از گزینه‌ها را انتخاب کن:",
@@ -1484,7 +1493,7 @@ class Arz:
             )
             return
 
-        elif text in '🔙 بازگشت':
+        elif message_user.text in '🔙 بازگشت':
             await self.reaction(update, context)
             if update.effective_chat.type == 'private' and update.effective_user.id == ADMIN_ID:
                 if str(ADMIN_ID) in self.personal:
@@ -1508,7 +1517,7 @@ class Arz:
             )
             return
 
-        elif text in ['ایران خودرو', 'سایپا', 'مدیران خودرو', 'کرمان موتور', 'بهمن موتور', 'سایر']:
+        elif message_user.text in ['ایران خودرو', 'سایپا', 'مدیران خودرو', 'کرمان موتور', 'بهمن موتور', 'سایر']:
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت خودروها...')
 
@@ -1521,7 +1530,7 @@ class Arz:
                 'سایر': 'sayer'
             }
 
-            url = cars.get(text)
+            url = cars.get(message_user.text)
             try:
                 data = await self.get_car(f'{CAR_API}/dakheli/{url}')
                 if not data:
@@ -1540,7 +1549,7 @@ class Arz:
                 message += f"<tr><td>{item['name']}</td><td>{item['factory_price_txt']}</td><td>{item['bazar_price_txt']}</td><td>{item['change_price']:,}</td><td>{item['disagreement_price']}</td></tr>"
 
             html = f"""
-                <h2>🚗 قیمت روز خودروهای {text}</h2>
+                <h2>🚗 قیمت روز خودروهای {message_user.text}</h2>
                 <p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>
 
                 <table bordered striped compact sticky-headers>
@@ -1549,7 +1558,7 @@ class Arz:
                 </table>
             """
 
-        elif text in ['هیوندای', 'کیا', 'تویوتا', 'بنز', 'BMW', 'فولکس واگن', 'مزدا', 'ولوو', 'آئودی', 'نیسان', 'هوندا', 'میتسوبیشی', 'MG', 'BYD', 'GAC', 'چانگان', 'ونوسیا', 'اشکودا']:
+        elif message_user.text in ['هیوندای', 'کیا', 'تویوتا', 'بنز', 'BMW', 'فولکس واگن', 'مزدا', 'ولوو', 'آئودی', 'نیسان', 'هوندا', 'میتسوبیشی', 'MG', 'BYD', 'GAC', 'چانگان', 'ونوسیا', 'اشکودا']:
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت خودروها...')
 
@@ -1574,7 +1583,7 @@ class Arz:
                 'اشکودا': 'skoda'
             }
 
-            url = cars.get(text)
+            url = cars.get(message_user.text)
             try:
                 data = await self.get_car(f'{CAR_API}/varedati/{url}')
                 if not data:
@@ -1593,7 +1602,7 @@ class Arz:
                 message += f"<tr><td>{item['name']}</td><td>{item['factory_price_txt']}</td><td>{item['bazar_price_txt']}</td><td>{item['change_price']:,}</td><td>{item['disagreement_price']}</td></tr>"
 
             html = f"""
-                <h2>🚗 قیمت روز خودروهای {text}</h2>
+                <h2>🚗 قیمت روز خودروهای {message_user.text}</h2>
                 <p><mark>🕒 زمان ثبت گزارش: {datetime.now(self.tehran).strftime('%H:%M:%S')}</mark></p>
 
                 <table bordered striped compact sticky-headers>
@@ -1602,15 +1611,15 @@ class Arz:
                 </table>
             """
 
-        elif text == '🧮 مبدل ارز و طلا به تومان 🧮':
+        elif message_user.text == '🧮 مبدل ارز و طلا به تومان 🧮':
             await self.reaction(update, context)
             await update.message.reply_text('🧮 مقدار و نام موردنظر را بفرست؛ مثلاً:\n<b>10 دلار</b>\n<b>25 یورو</b>\n<b>30 ریال عمان</b>\n<b>30 گرم طلا</b> یا <b>50.25 گرم</b> یا <b>20.5 طلا</b>', 
                 parse_mode='HTML')
             return
         
-        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+دلار\s*', text):
+        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+دلار\s*', message_user.text):
             await self.reaction(update, context)
-            normalized_text = text.translate(str.maketrans(
+            normalized_text = message_user.text.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
@@ -1624,9 +1633,9 @@ class Arz:
             )
             return
                 
-        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+یورو\s*', text):
+        elif re.fullmatch(r'\s*[-0-9۰-۹٠٩]+(?:[.,][-0-9۰-۹٠٩]+)?\s+یورو\s*', message_user.text):
             await self.reaction(update, context)
-            normalized_text = text.translate(str.maketrans(
+            normalized_text = message_user.text.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
@@ -1640,9 +1649,9 @@ class Arz:
             )
             return
 
-        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:گرم(?:\s+طلا)?|طلا)\s*', text):
+        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:گرم(?:\s+طلا)?|طلا)\s*', message_user.text):
             await self.reaction(update, context)
-            normalized_text = text.translate(str.maketrans(
+            normalized_text = message_user.text.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
@@ -1656,9 +1665,9 @@ class Arz:
             )
             return
 
-        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:ریال(?:\s+عمان)?|عمان)\s*', text):
+        elif re.fullmatch(r'\s*[0-9۰-۹٠-٩]+(?:[.,][0-9۰-۹٠-٩]+)?\s+(?:ریال(?:\s+عمان)?|عمان)\s*', message_user.text):
             await self.reaction(update, context)
-            normalized_text = text.translate(str.maketrans(
+            normalized_text = message_user.text.translate(str.maketrans(
                 '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
                 '01234567890123456789'
             ))
@@ -1673,6 +1682,77 @@ class Arz:
             return
 
         else:
+            text = message_user.text or ""
+            caption = message_user.caption or ""
+            part = None
+            buf = None
+
+            try:
+                if message_user.text:
+                    text = message_user.text
+                elif message_user.photo:
+                    buf = io.BytesIO()
+                    photo = message_user.photo[-1]
+                    if photo.file_size and photo.file_size > 15 * 1024 * 1024:
+                        await update.message.reply_text(
+                            "⚠️ حجم عکس زیاد است. لطفاً عکس زیر ۱۵ مگابایت بفرستید."
+                        )
+                        return
+                    
+                    tg_file = await photo.get_file()
+                    await tg_file.download_to_memory(out=buf)
+                    
+                    part = types.Part.from_bytes(
+                        data=buf.getvalue(),
+                        mime_type="image/jpeg",
+                    )
+
+                elif message_user.document:
+                    buf = io.BytesIO()
+                    doc = message_user.document
+                    if doc.file_size and doc.file_size > 15 * 1024 * 1024:
+                        await update.message.reply_text(
+                            "⚠️ حجم فایل زیاد است. لطفاً فایل زیر ۱۵ مگابایت بفرستید."
+                        )
+                        return
+
+                    tg_file = await doc.get_file()
+                    await tg_file.download_to_memory(out=buf)
+                    mime_type = doc.mime_type
+                    if not mime_type or mime_type == "application/octet-stream":
+                        suffix = os.path.splitext(doc.file_name or "")[1].lower()
+                        mime_type = {
+                            ".pdf": "application/pdf",
+                            ".txt": "text/plain",
+                            ".csv": "text/csv",
+                            ".json": "application/json",
+                            ".html": "text/html",
+                            ".md": "text/markdown",
+                            ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                        }.get(suffix)
+
+                    if not mime_type:
+                        await update.message.reply_text(
+                            "⚠️ نوع این فایل قابل تشخیص نیست. لطفاً PDF، TXT، CSV، JSON، HTML، DOCX، XLSX یا PPTX بفرستید."
+                        )
+                        return
+
+                    part = types.Part.from_bytes(
+                        data=buf.getvalue(),
+                        mime_type=mime_type,
+                    )
+                    
+            except Exception as e:
+                await update.message.reply_text(f"❌ خطا در تحلیل محتوا: {str(e)}")
+                await context.bot.send_message(ADMIN_ID, f"❌ خطا در تحلیل محتوا: {str(e)}")
+                return
+
+            finally:
+                if buf is not None:
+                    buf.close()
+                
             tether = self.price['crypto_prices']['items'][0]['price_toman']
             dollar = self.price['currency_prices']['items'][0]['sell_price']['value']
             eurro = self.price['currency_prices']['items'][1]['sell_price']['value']
@@ -1719,19 +1799,31 @@ class Arz:
                 "کاربر با ارسال دستور /customize میتونه از لیست موارد دلخواه را انتخاب کنه و پس از اتمام گزینه (تایید) را بزنه\n"
                 "پس از تایید گزینه جدید برایش نمایش داده میشود.\n"
                 "برای لغو یا حذف فهرست شخصی از همان کامند استفاده کنه و گزینه لغو را بزنه.\n"
-                f"قابلیت های تازه نسخه جدید v{VERSION}:\n"
+                "ویژگی های نسخه v6.0.0 ربات:\n"
                 "7. وبسایت قیمت‌نما در دسترس است: https://sinaksh0.github.io/qeimatnama/\n"
                 "کاربر بدون خروج از تلگرام میتواند نرخ لحظه‌ای ارز، طلا، سکه و خودرو را در بخش‌های مختلف مشاهده کند.\n"
                 "در مرورگر معمولی همین صفحه با نام سایت قابل دسترس است و لینک ورود به ربات و تلگرام شخصی هم حفظ شده‌اند.\n"
                 "دکمه ورود به مینی اپ در هر درخواست قیمت کاربر برای دسترسی راحت تر نمایش داده خواهد شد\n"
                 "نکته: اگر سایت و یا mini app تلگرام باز نشد، از فیلتر شکن استفاده کنید..\n"
                 "8. اکنون ربات به هر پیام کاربر پیام واکنش هوشمند می‌دهد.\n"
+                "ویژگی های نسخه v6.3.0 ربات:\n"
                 "9. ربات به برخی از پیام های خودافکت می‌دهد برای زیبایی.\n"
+                f"قابلیت های تازه نسخه جدید v{VERSION}:\n"
+                "10. هم اکنون Google Gemini (یعنی خودت) از عکس و فایل هم برای تحلیل یا هر سوال متفرقه پشتیبانی میکنی.\n"
                 "قوانین:\n"
                 "1. اگر سوال مربوط به بازار و قیمت بود از نرخ‌ها استفاده کن، وگرنه متناسب با سوال یا جیز هایی که از قابلیت های ربات بلدی پاسخ بده.\n"
                 "2. به کاربر سلام نکن اگه سلام نفرستاد.\n"
                 "3. به هیچ وجه از ستاره (* یا **) استفاده نکن.\n"
                 "4. برای برجسته‌سازی از تگ HTML مثل <b>متن</b> یا ایموجی استفاده کن."
+                "5. اگر کاربر عکس یا فایل فرستاد، ابتدا نوع محتوا را بررسی کن و طبق خواسته‌ی کاربر رفتار کن.\n"
+                "6. اگر کاربر برای عکس یا فایل کپشن یا دستور نوشته، همان کپشن را دستور اصلی در نظر بگیر؛ مثلاً خلاصه کن، ترجمه کن، سوال را جواب بده، متن داخل عکس را بخوان، جدول را استخراج کن، فایل را تحلیل کن یا نتیجه‌ای مطابق درخواست بساز.\n"
+                "7. اگر کپشن وجود ندارد، خود عکس یا فایل را تحلیل کن و یک پاسخ مفید و روشن بده؛ فقط «این یک عکس یا فایل است» بگو یا فقط توصیف کلی نده.\n"
+                "8. برای عکس‌ها، متن‌های داخل تصویر، نمودار، جدول، نوشته‌ها، اشیا و جزئیات قابل‌مشاهده را در صورت ارتباط با خواسته‌ی کاربر تحلیل کن.\n"
+                "9. برای فایل‌های متنی، PDF، CSV، JSON، HTML، Word، Excel یا PowerPoint، محتوای مرتبط را بخوان و طبق درخواست کاربر خلاصه، استخراج، مقایسه، تحلیل یا تبدیل کن.\n"
+                "10. اگر فایل نوعی داشت که قابل‌خواندن یا پشتیبانی‌شده نبود، علت را کوتاه و صریح بگو و از کاربر بخواه یک فایل قابل‌خواندن‌تر یا نوع پشتیبانی‌شده بفرستد.\n"
+                "11. هرگز برای فایل‌های نامشخص یا غیرقابل‌خواندن اطلاعات جعلی نساز و هرگز ادعا نکن که فایل را خواندی اگر محتوای آن در دسترس نیست.\n"
+                "12. قیمت‌های لحظه‌ای بازار که در بخش نرخ‌ها به تو داده می‌شوند فقط برای سوال‌های مربوط به بازار، ارز، طلا، سکه یا مقایسه‌ی قیمت استفاده شوند؛ برای تحلیل عمومی عکس یا فایل، به‌جز اینکه کاربر صریحاً قیمت یا مقایسه‌ی بازار را خواسته باشد، از این نرخ‌ها استفاده نکن.\n"
+                "13. اگر کاربر در عکس یا فایل اطلاعات قیمت یا جدول بازار فرستاد، آن اطلاعات را به‌صورت داده‌ی همان فایل تحلیل کن؛ نرخ‌های لحظه‌ای ربات را بدون درخواست کاربر با آن‌ها ترکیب نکن.\n"
             )
 
             system_instruction = f"""
@@ -1762,13 +1854,16 @@ class Arz:
                 hint:
                 if selection guide is not response, select from valid telegram reaction emojis that i tell you.
 
-                user message (Persian): {text}
+                user message (Persian): {text or caption}
             """.strip()
             
             if user_id not in self.chat:
                 self.chat[user_id] = self.client.chats.create(model='gemini-3.5-flash-lite', config={'system_instruction': instruction})
 
-            full_prompt = f"نرخ‌های لحظه‌ای بازار:\n{prices}\n\nسوال کاربر: {text}"
+            if text:
+                full_prompt = f"نرخ‌های لحظه‌ای بازار:\n{prices}\n\nسوال کاربر: {text}"
+            elif part:
+                full_prompt = [part, caption or "این عکس یا فایل را تحلیل کن."]
 
             chat = self.chat[user_id]
             send_message = await update.message.reply_text('🤖 در حال دریافت پاسخ از Gemini...')
@@ -1782,7 +1877,7 @@ class Arz:
             except Exception as ai_error:
                 if '503' not in str(ai_error):
                     await send_message.edit_text("⚠️ متأسفانه خطایی در ارتباط با هوش مصنوعی رخ داد.")
-                    await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{ai_error}\nمتن کاربر:\n{text}')
+                    await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{ai_error}\nمتن کاربر:\n{text or caption}')
                     return
 
                 try:
@@ -1796,14 +1891,14 @@ class Arz:
                         await send_message.edit_text("⚠️ سرور هوش مصنوعی شلوغ است، لطفا چند دقیقه بعد مجدد تلاش کنید.")
                     else:
                         await send_message.edit_text("⚠️ متأسفانه خطایی در ارتباط با هوش مصنوعی رخ داد.")
-                        await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{fallback_error}\nمتن کاربر:\n{text}')
+                        await context.bot.send_message(ADMIN_ID, f'⚠️ ارور هوش مصنوعی برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{fallback_error}\nمتن کاربر:\n{text or caption}')
                     return
 
             try:
                 await update.message.reply_text(result.text, parse_mode="HTML")
             except Exception as delivery_error:
                 await send_message.edit_text("⚠️ پاسخ آماده شد اما ارسال آن ناموفق بود. لطفاً دوباره تلاش کن.")
-                await context.bot.send_message(ADMIN_ID, f'⚠️ ارور ارسال پاسخ Gemini برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{delivery_error}\nمتن کاربر:\n{text}')
+                await context.bot.send_message(ADMIN_ID, f'⚠️ ارور ارسال پاسخ Gemini برای کاربر {update.effective_chat.id} | {update.effective_user.full_name}\n\n{delivery_error}\nمتن کاربر:\n{text or caption}')
                 
             await send_message.delete()
             return
@@ -1819,8 +1914,7 @@ class Arz:
         else:
             await self.send_rich_message(update.effective_chat.id, html, self.webapp_keyboard.to_dict())
 
-def auto_set_hours(job_queue):
-    arz = Arz()
+def auto_set_hours(job_queue, arz):
     if not arz.set:
         return False
 
@@ -1833,7 +1927,8 @@ def auto_set_hours(job_queue):
     return True
     
 async def post_init(application: ApplicationBuilder):
-    data = auto_set_hours(application.job_queue)
+    arz = application.bot_data['arz']
+    data = auto_set_hours(application.job_queue, arz)
 
     if data:
         await application.bot.send_message(chat_id=ADMIN_ID, text='✅ زمان‌بندی‌های ذخیره‌شده فعال شدند.')
@@ -1854,9 +1949,11 @@ async def post_init(application: ApplicationBuilder):
 
 if __name__ == '__main__':
     application = ApplicationBuilder().token(BOT_TOKEN).build()
-    application.post_init = post_init
 
     arz = Arz()
+    application.bot_data['arz'] = arz
+    application.post_init = post_init
+
     application.add_handler(CommandHandler("start", arz.start))
     application.add_handler(CommandHandler("update", arz.update))
     application.add_handler(CommandHandler("options", arz.options))
@@ -1870,9 +1967,9 @@ if __name__ == '__main__':
     application.add_handler(InlineQueryHandler(arz.inline_query_handler))
     application.add_handler(MessageHandler(filters.Regex(r'^🔎 جستجو سریع در چت 🔎$'), arz.inlinemode))
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, arz.take_price, block=False))
+    application.add_handler(MessageHandler((filters.TEXT | filters.PHOTO | filters.Document.ALL) & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_repeating(arz.get_data_from_API, interval=600, first=3, name='call_api_for_10m')
+    application.job_queue.run_repeating(arz.get_data_from_API, interval=600, first=0, name='call_api_for_10m')
     #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
