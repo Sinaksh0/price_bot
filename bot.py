@@ -222,7 +222,7 @@ class Arz:
                 'low': int(low_price) // 10,
                 'high': int(high_price) // 10
             })
-
+            """
             for glob in self.global_api:
                 result = await self.get_api(f'{GOLD_API}/{glob}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
@@ -288,7 +288,7 @@ class Arz:
                     'low': int(low_price) // 10,
                     'high': int(high_price) // 10
                 })
-
+            """
         except Exception as e:
             error = str(e)
             if context is not None and context.job is not None:
