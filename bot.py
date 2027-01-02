@@ -227,16 +227,22 @@ class Arz:
                 result = await self.get_api(f'{GOLD_API}/{glob}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
 
-                price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text
-                low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text
-                high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(2) > b")[0].text
+                if glob == 'usd_xau':
+                    price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > p.v4-chero__price > b")[0].text
+                    low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(2) > b")[0].text
+
+                elif glob == 'xag':
+                    price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text
+                    low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(2) > b")[0].text
 
                 self.price['global'].append({
                     'price': price,
                     'low': low_price,
                     'high': high_price
                 })
-            """
+
             for coin in self.coin_api:
                 result = await self.get_api(f'{GOLD_API}/{coin}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
@@ -288,7 +294,7 @@ class Arz:
                     'low': int(low_price) // 10,
                     'high': int(high_price) // 10
                 })
-            """
+            
         except Exception as e:
             error = str(e)
             if context is not None and context.job is not None:
