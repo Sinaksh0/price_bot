@@ -222,7 +222,7 @@ class Arz:
                 'low': int(low_price) // 10,
                 'high': int(high_price) // 10
             })
-            """
+            
             for glob in self.global_api:
                 result = await self.get_api(f'{GOLD_API}/{glob}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
@@ -236,7 +236,7 @@ class Arz:
                     'low': low_price,
                     'high': high_price
                 })
-
+            """
             for coin in self.coin_api:
                 result = await self.get_api(f'{GOLD_API}/{coin}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
