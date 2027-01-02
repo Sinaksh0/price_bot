@@ -45,7 +45,7 @@ class Arz:
         }
 
         self.coin_api = ['sekkeh', 'bahar', 'nim', 'rob', 'sek']
-        self.global_api = ['usd_xau', 'zag']
+        self.global_api = ['usd_xau', 'xag']
         self.arz_api = ['usd', 'eur', 'cad', 'aed', 'try', 'gbp', 'iqd', 'omr', 'sar']
 
         self.keyboard = [
