@@ -23,8 +23,8 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
-GOLD_API = 'https://alanchand.com/gold-price'
-CUR_API = 'https://alanchand.com/currencies-price'
+GOLD_API = 'https://alanchand.com/en/gold-price'
+CUR_API = 'https://alanchand.com/en/currencies-price'
 MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
 VERSION = '6.6.0'
 
