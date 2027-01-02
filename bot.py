@@ -201,7 +201,7 @@ class Arz:
             async with session.get(url) as result:
                 return await result.text()
 
-    async def call_api(self, context: ContextTypes.DEFAULT_TYPE):
+    async def call_api(self, context: ContextTypes.DEFAULT_TYPE | None = None) -> str | None:
         self.price['gold'].clear()
         self.price['coin'].clear()
         self.price['arz'].clear()
@@ -225,7 +225,7 @@ class Arz:
             })
 
             for glob in self.global_api:
-                result = await self.get_api(f'{GOLD_API/{glob}}')
+                result = await self.get_api(f'{GOLD_API}/{glob}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
                 try:
                     price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > p.v4-chero__price > b")[0].text
@@ -247,7 +247,7 @@ class Arz:
                 })
 
             for coin in self.coin_api:
-                result = await self.get_api(f'{GOLD_API/{coin}}')
+                result = await self.get_api(f'{GOLD_API}/{coin}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
                 price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text.replace(",", "")
                 bubble = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats.v4-chero__stats--4 > span:nth-child(2) > b")[0].text.replace(",", "").split()[0]
@@ -264,7 +264,7 @@ class Arz:
                 })
 
             for arz in self.arz_api:
-                result = await self.get_api(f'{GOLD_API/{arz}}')
+                result = await self.get_api(f'{GOLD_API}/{arz}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
                 price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text.replace(",", "")
 
@@ -284,8 +284,12 @@ class Arz:
                     'high': int(high_price) // 10
                 })
         except Exception as e:
-            if context.job is not None:
-                await context.bot.send_message(ADMIN_ID, str(e))
+            error = str(e)
+            if context is not None and context.job is not None:
+                await context.bot.send_message(ADMIN_ID, error)
+            return error
+
+        return None
 
     async def check_update(self, context: ContextTypes.DEFAULT_TYPE):
         if not self.users:
@@ -1840,7 +1844,12 @@ def auto_set_hours(job_queue, arz):
     
 async def post_init(application: ApplicationBuilder):
     arz = application.bot_data['arz']
-    await arz.call_api()
+    error = await arz.call_api()
+    if error:
+        await application.bot.send_message(
+            chat_id=ADMIN_ID,
+            text=f'❌ دریافت اولیه اطلاعات قیمت ناموفق بود.\nجزئیات:\n{error}'
+        )
 
     data = auto_set_hours(application.job_queue, arz)
 
