@@ -284,7 +284,8 @@ class Arz:
                     'high': int(high_price) // 10
                 })
         except Exception as e:
-            await context.bot.send_message(ADMIN_ID, str(e))
+            if context.job is not None:
+                await context.bot.send_message(ADMIN_ID, str(e))
 
     async def check_update(self, context: ContextTypes.DEFAULT_TYPE):
         if not self.users:
