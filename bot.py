@@ -6,6 +6,7 @@ import re
 import aiohttp
 import uuid
 import io
+import bs4
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 from google import genai
@@ -15,7 +16,6 @@ from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKe
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, InlineQueryHandler, filters
 from telegram.constants import ChatAction
 
-MAIN_API = os.getenv('Main_API')
 CAR_API = os.getenv('Car_API')
 OIL = os.getenv('Oil')
 ADMIN_ID = int(os.getenv('Admin_ID'))
@@ -23,6 +23,8 @@ GIT = os.getenv('GIT_Token')
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 KEY = os.getenv('Key')
 API_GEN = os.getenv('Gen_API')
+GOLD_API = 'https://alanchand.com/gold-price'
+CUR_API = 'https://alanchand.com/currencies-price'
 MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
 VERSION = '6.5.0'
 
@@ -33,11 +35,20 @@ class Arz:
         self.client = genai.Client(api_key=API_GEN)
         self.set: list = self.load_data('hours')
         self.personal: dict = self.load_data('custom')
-        self.data: dict = self.load_data('prices')
         self.users: list = self.load_state()
         self.chat = {}
-        self.price = {}
-        
+        self.price = {
+            'gold': [],
+            'coin': [],
+            'arz': [],
+            'global': []
+        }
+
+        self.gold_api = ['18ayar']
+        self.coin_api = ['sekkeh', 'bahar', 'nim', 'rob', 'sek']
+        self.global_api = ['usd_xau', 'zag']
+        self.arz_api = ['usd', 'eur', 'cad', 'aed', 'try', 'gbp', 'iqd', 'omr', 'sar']
+
         self.keyboard = [
             ['💱 خلاصه قیمت ها 🪙'],
             ['🪙 قیمت سکه 🪙', '💰 قیمت طلا 💰'],
@@ -182,14 +193,98 @@ class Arz:
             async with session.get(url) as result:
                 response = await result.json()
                 return response.get('cars', [])
+            
+    async def get_api(self, url):
+        timeout = aiohttp.ClientTimeout(total=10)
 
-    async def get_data_from_API(self, context: ContextTypes.DEFAULT_TYPE | None = None):
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url) as result:
+                return await result.text()
+
+    async def call_api(self, context: ContextTypes.DEFAULT_TYPE):
+        self.price['gold'].clear()
+        self.price['coin'].clear()
+        self.price['arz'].clear()
+        self.price['global'].clear()
+
         try:
-            self.price = await self.get_arz(MAIN_API)
+            result = await self.get_api(f'{GOLD_API}/18ayar')
+            soup = bs4.BeautifulSoup(result, "html.parser")
+            price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > p.v4-chero__price > b")[0].text.replace(",", "")
+            bubble = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats.v4-chero__stats--4 > span:nth-child(2) > b")[0].text.replace(",", "").split()[0]
+            low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats.v4-chero__stats--4 > span:nth-child(3) > b")[0].text.replace(",", "")
+            high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats.v4-chero__stats--4 > span:nth-child(4) > b")[0].text.replace(",", "")
+            if "−" in bubble:
+                bubble = bubble.replace("−", "-")
+
+            self.price['gold'].append({
+                'price': int(price) // 10,
+                'bubble': int(bubble) // 10,
+                'low': int(low_price) // 10,
+                'high': int(high_price) // 10
+            })
+
+            for glob in self.global_api:
+                result = await self.get_api(f'{GOLD_API/{glob}}')
+                soup = bs4.BeautifulSoup(result, "html.parser")
+                try:
+                    price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > p.v4-chero__price > b")[0].text
+
+                except:
+                    price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text
+
+                try:
+                    low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats > span:nth-child(2) > b")[0].text
+                except:
+                    low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(2) > b")[0].text
+
+                self.price['global'].append({
+                    'price': price,
+                    'low': low_price,
+                    'high': high_price
+                })
+
+            for coin in self.coin_api:
+                result = await self.get_api(f'{GOLD_API/{coin}}')
+                soup = bs4.BeautifulSoup(result, "html.parser")
+                price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text.replace(",", "")
+                bubble = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats.v4-chero__stats--4 > span:nth-child(2) > b")[0].text.replace(",", "").split()[0]
+                low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats.v4-chero__stats--4 > span:nth-child(3) > b")[0].text.replace(",", "")
+                high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats.v4-chero__stats--4 > span:nth-child(4) > b")[0].text.replace(",", "")
+                if "−" in bubble:
+                    bubble = bubble.replace("−", "-")
+
+                self.price['coin'].append({
+                    'price': int(price) // 10,
+                    'bubble': int(bubble) // 10,
+                    'low': int(low_price) // 10,
+                    'high': int(high_price) // 10
+                })
+
+            for arz in self.arz_api:
+                result = await self.get_api(f'{GOLD_API/{arz}}')
+                soup = bs4.BeautifulSoup(result, "html.parser")
+                price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text.replace(",", "")
+
+                if arz == 'usd':
+                    usd_rate = "null"
+                    low_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text.replace(",", "")
+                    high_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(2) > b")[0].text.replace(",", "")
+                else:
+                    usd_rate = soup.select("bbody > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    low_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(2) > b")[0].text.replace(",", "")
+                    high_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(3) > b")[0].text.replace(",", "")
+
+                self.price['arz'].append({
+                    'price': int(price) // 10,
+                    'rate': usd_rate,
+                    'low': int(low_price) // 10,
+                    'high': int(high_price) // 10
+                })
         except Exception as e:
-            self.price = {}
-            if context is not None:
-                await context.bot.send_message(ADMIN_ID, f'Error for getting prices:\n\n{str(e)}')
+            await context.bot.send_message(ADMIN_ID, str(e))
 
     async def check_update(self, context: ContextTypes.DEFAULT_TYPE):
         if not self.users:
@@ -795,25 +890,15 @@ class Arz:
         if not self.price:
             return
 
-        tether = self.price['crypto_prices']['items'][0]['price_toman']
-        dollar = self.price['currency_prices']['items'][0]['sell_price']['value']
-        eurro = self.price['currency_prices']['items'][1]['sell_price']['value']
-        seke_emami = self.price['gold_prices']['items'][2]['price']
-        azadi = self.price['gold_prices']['items'][3]['price']
-        nim = self.price['gold_prices']['items'][4]['price']
-        rob = self.price['gold_prices']['items'][5]['price']
-        tala_18 = self.price['gold_prices']['items'][0]['price']
+        dollar = self.price['arz'][0]['price']
+        eurro = self.price['arz'][1]['price']
+        seke_emami = self.price['coin'][0]['price']
+        azadi = self.price['coin'][1]['price']
+        nim = self.price['coin'][2]['price']
+        rob = self.price['coin'][3]['price']
+        tala_18 = self.price['gold'][0]['price']
 
         result = [
-            InlineQueryResultArticle(
-                id=str(uuid.uuid4()),
-                title='\U0001f4b8 قیمت تتر',
-                description='مشاهده نرخ لحظه‌ای تتر',
-                input_message_content=InputTextMessageContent(
-                    message_text=f'<b>\U0001f4b8 قیمت تتر:</b> {int(tether):,} تومان\n\n🕒 <b>زمان ثبت درخواست</b>: {datetime.now(self.tehran).strftime('%H:%M:%S')}\n🆔 @arzpricekshbot',
-                    parse_mode='HTML'
-                )
-            ),
             InlineQueryResultArticle(
                 id=str(uuid.uuid4()),
                 title='\U0001f4b5 قیمت دلار',
@@ -880,19 +965,6 @@ class Arz:
         ]
 
         query_list = result if not query else []
-        if query in ['tether', 'تتر']:
-            query_list.append(
-                InlineQueryResultArticle(
-                    id=str(uuid.uuid4()),
-                    title='\U0001f4b8 قیمت تتر',
-                    description='مشاهده نرخ لحظه‌ای تتر',
-                    input_message_content=InputTextMessageContent(
-                        message_text=f'<b>\U0001f4b8 قیمت تتر:</b> {int(tether):,} تومان\n\n🕒 <b>زمان ثبت درخواست</b>: {datetime.now(self.tehran).strftime('%H:%M:%S')}\n🆔 @arzpricekshbot',
-                        parse_mode='HTML'
-                    )
-                )
-            )
-
         if query in ['دلار', 'usd', 'dollar', 'dolar']:
             query_list.append(
                 InlineQueryResultArticle(
@@ -1007,93 +1079,20 @@ class Arz:
         return
     
     async def send_daily(self, context: ContextTypes.DEFAULT_TYPE):
-        oil = await self.get_arz(OIL)
+        #oil = await self.get_arz(OIL)
 
-        if (not self.price or not oil) and context.job is not None:
+        if not self.price and context.job is not None:
             await context.bot.send_message(context.job.chat_id, "❌ دریافت اطلاعات برای ارسال گزارش خودکار ناموفق بود.")
             return None
-        
-        flag = False
-        today = datetime.now(self.tehran).strftime('%m/%d/%Y')
-        tether_data = self.data['tether'] if self.data['date'] == today else []
-        usd_data = self.data['usd'] if self.data['date'] == today else []
-        eur_data = self.data['eur'] if self.data['date'] == today else []
-        emami_data = self.data['emami'] if self.data['date'] == today else []
-        azadi_data = self.data['azadi'] if self.data['date'] == today else []
-        tala_data = self.data['gold'] if self.data['date'] == today else []
-        global_data = self.data.get('global_gold', []) if self.data['date'] == today else []
-        silver_data = self.data.get('silver', []) if self.data['date'] == today else []
-
-        if self.data.get('date') != today:
-            self.data['date'] = today
 
 
-        tether = self.price['crypto_prices']['items'][0]
-        dollar = self.price['currency_prices']['items'][0]
-        eurro = self.price['currency_prices']['items'][1]
-        seke_emami = self.price['gold_prices']['items'][2]
-        seke = self.price['gold_prices']['items'][3]
-        tala_18 = self.price['gold_prices']['items'][0]
-        gold_global = self.price['gold_prices']['items'][7]
-        silver = self.price['gold_prices']['items'][8]
-        oil = oil['items'][0]
-
-        if int(tether['price_toman']) not in tether_data:
-            tether_data.append(int(tether['price_toman']))
-            self.data['tether'] = tether_data
-            flag = True
-
-        if int(dollar['sell_price']['value']) not in usd_data:
-            usd_data.append(int(dollar['sell_price']['value']))
-            self.data['usd'] = usd_data
-            flag = True
-
-        if int(eurro['sell_price']['value']) not in eur_data:
-            eur_data.append(int(eurro['sell_price']['value']))
-            self.data['eur'] = eur_data
-            flag = True
-
-        if int(seke_emami['price']) not in emami_data:
-            emami_data.append(int(seke_emami['price']))
-            self.data['emami'] = emami_data
-            flag = True
-
-        if int(seke['price']) not in azadi_data:
-            azadi_data.append(int(seke['price']))
-            self.data['azadi'] = azadi_data
-            flag = True
-
-        if int(tala_18['price']) not in tala_data:
-            tala_data.append(int(tala_18['price']))
-            self.data['gold'] = tala_data
-            flag = True
-
-        if gold_global['price'] not in global_data:
-            global_data.append(gold_global['price'])
-            self.data['global_gold'] = global_data
-            flag = True
-
-        if silver['price'] not in silver_data:
-            silver_data.append(silver['price'])
-            self.data['silver'] = silver_data
-            flag = True
-
-        tether_max = max(tether_data)
-        tether_min = min(tether_data)
-        usd_max = max(usd_data)
-        usd_min = min(usd_data)
-        eur_max = max(eur_data)
-        eur_min = min(eur_data)
-        emami_max = max(emami_data)
-        emami_min = min(emami_data)
-        azadi_max = max(azadi_data)
-        azadi_min = min(azadi_data)
-        tala_max = max(tala_data)
-        tala_min = min(tala_data)
-        global_max = max(global_data)
-        global_min = min(global_data)
-        silver_max = max(silver_data)
-        silver_min = min(silver_data)
+        dollar = self.price['arz'][0]
+        eurro = self.price['arz'][1]
+        seke_emami = self.price['coin'][0]
+        azadi = self.price['coin'][1]
+        tala_18 = self.price['gold'][0]
+        gold_global = self.price['global'][0]
+        silver = self.price['global'][1]
 
         html = f"""
             <h3>💱 گزارش خلاصه بازار 🪙</h3>
@@ -1101,20 +1100,15 @@ class Arz:
 
             <table bordered striped compact>
                 <tr><th>نماد</th><th>عنوان</th><th>💵 نرخ فروش</th><th>⬆️ بیشینه</th><th>⬇️ کمینه</th><th>🫧 حباب</th></tr>
-                <tr align="center"><td>\U0001f4b8</td><td>تتر</td><td>{int(tether['price_toman']):,}</td><td>{tether_max:,}</td><td>{tether_min:,}</td><td>null</td></tr>
-                <tr align="center"><td>\U0001f4b5</td><td>دلار</td><td>{int(dollar['sell_price']['value']):,}</td><td>{usd_max:,}</td><td>{usd_min:,}</td><td>null</td></tr>
-                <tr align="center"><td>💷</td><td>یورو</td><td>{int(eurro['sell_price']['value']):,}</td><td>{eur_max:,}</td><td>{eur_min:,}</td><td>null</td></tr>
-                <tr align="center"><td>🪙</td><td>سکه امامی</td><td>{int(seke_emami['price']):,}</td><td>{emami_max:,}</td><td>{emami_min:,}</td><td>{int(seke_emami['bubble']['amount']):,}</td></tr>
-                <tr align="center"><td>🪙</td><td>سکه بهار آزادی</td><td>{int(seke['price']):,}</td><td>{azadi_max:,}</td><td>{azadi_min:,}</td><td>{int(seke['bubble']['amount']):,}</td></tr>
-                <tr align="center"><td>💰</td><td>طلای 18 عیار</td><td>{int(tala_18['price']):,}</td><td>{tala_max:,}</td><td>{tala_min:,}</td><td>{int(tala_18['bubble']['amount']):,}</td></tr>
-                <tr align="center"><td>🥇</td><td>انس طلا</td><td>${gold_global['price']}</td><td>${global_max}</td><td>${global_min}</td><td>null</td></tr>
-                <tr align="center"><td>🥈</td><td>انس نقره</td><td>${silver['price']}</td><td>${silver_max}</td><td>${silver_min}</td><td>null</td></tr>
-                <tr align="center"><td>🛢️</td><td>{oil['name']}</td><td>${oil['price']}</td><td>${oil['high']}</td><td>${oil['low']}</td><td>null</td></tr>
+                <tr align="center"><td>\U0001f4b5</td><td>دلار</td><td>{dollar['price']:,}</td><td>{dollar['high']}</td><td>{dollar['low']}</td><td>null</td></tr>
+                <tr align="center"><td>💷</td><td>یورو</td><td>{eurro['price']:,}</td><td>{eurro['high']:,}</td><td>{eurro['low']:,}</td><td>null</td></tr>
+                <tr align="center"><td>🪙</td><td>سکه امامی</td><td>{seke_emami['price']:,}</td><td>{seke_emami['high']:,}</td><td>{seke_emami['low']:,}</td><td>{seke_emami['bubble']:,}</td></tr>
+                <tr align="center"><td>🪙</td><td>سکه بهار آزادی</td><td>{int(azadi['price']):,}</td><td>{azadi['high']:,}</td><td>{azadi['low']:,}</td><td>{azadi['bubble']:,}</td></tr>
+                <tr align="center"><td>💰</td><td>طلای 18 عیار</td><td>{int(tala_18['price']):,}</td><td>{tala_18['high']:,}</td><td>{tala_18['low']:,}</td><td>{tala_18['bubble']:,}</td></tr>
+                <tr align="center"><td>🥇</td><td>انس طلا</td><td>${gold_global['price']}</td><td>${gold_global['high']}</td><td>${gold_global['low']}</td><td>null</td></tr>
+                <tr align="center"><td>🥈</td><td>انس نقره</td><td>${silver['price']}</td><td>${silver['high']}</td><td>${silver['low']}</td><td>null</td></tr>
             </table>
         """
-
-        if flag:
-            self.upload_data(self.data, 'prices')
 
         if context.job is not None:
             html += """
@@ -1153,56 +1147,55 @@ class Arz:
 
         for item in price:
             if item == 'tether':
-                tether = self.price['crypto_prices']['items'][0]
-                html += f"<tr align='center'><td>\U0001f4b8</td><td>تتر</td><td>{int(tether['price_toman']):,}</td></tr>"
+                html += f"<tr align='center'><td>\U0001f4b8</td><td>تتر</td><td>null</td></tr>"
             elif item == 'dollar':
-                dollar = self.price['currency_prices']['items'][0]
-                html += f"<tr align='center'><td>🇺🇸</td><td>دلار آمریکا</td><td>{int(dollar['sell_price']['value']):,}</td></tr>"
+                dollar = self.price['arz'][0]['price']
+                html += f"<tr align='center'><td>🇺🇸</td><td>دلار آمریکا</td><td>{dollar:,}</td></tr>"
             elif item == 'eurro':
-                eurro = self.price['currency_prices']['items'][1]
-                html += f"<tr align='center'><td>🇪🇺</td><td>یورو اروپا</td><td>{int(eurro['sell_price']['value']):,}</td></tr>"
+                eurro = self.price['arz'][1]['price']
+                html += f"<tr align='center'><td>🇪🇺</td><td>یورو اروپا</td><td>{eurro:,}</td></tr>"
             elif item == 'derham':
-                derham = self.price['currency_prices']['items'][2]
-                html += f"<tr align='center'><td>🇦🇪</td><td>درهم امارات</td><td>{int(derham['sell_price']['value']):,}</td></tr>"
+                derham = self.price['arz'][3]['price']
+                html += f"<tr align='center'><td>🇦🇪</td><td>درهم امارات</td><td>{derham:,}</td></tr>"
             elif item == 'canada':
-                canada = self.price['currency_prices']['items'][6]
-                html += f"<tr align='center'><td>🇨🇦</td><td>دلار کانادا</td><td>{int(canada['sell_price']['value']):,}</td></tr>"
+                canada = self.price['arz'][2]['price']
+                html += f"<tr align='center'><td>🇨🇦</td><td>دلار کانادا</td><td>{canada:,}</td></tr>"
             elif item == 'lir':
-                lir = self.price['currency_prices']['items'][3]
-                html += f"<tr align='center'><td>🇹🇷</td><td>لیر ترکیه</td><td>{int(lir['sell_price']['value']):,}</td></tr>"
+                lir = self.price['arz'][4]['price']
+                html += f"<tr align='center'><td>🇹🇷</td><td>لیر ترکیه</td><td>{lir:,}</td></tr>"
             elif item == "pond":
-                pond = self.price['currency_prices']['items'][4]
-                html += f"<tr align='center'><td>🇬🇧</td><td>پوند انگلیس</td><td>{int(pond['sell_price']['value']):,}</td></tr>"
+                pond = self.price['arz'][5]['price']
+                html += f"<tr align='center'><td>🇬🇧</td><td>پوند انگلیس</td><td>{pond:,}</td></tr>"
             elif item == "dinar":
-                dinar = self.price['currency_prices']['items'][9]
-                html += f"<tr align='center'><td>🇮🇶</td><td>دینار عراق</td><td>{int(dinar['sell_price']['value']):,}</td></tr>"
+                dinar = self.price['arz'][6]['price']
+                html += f"<tr align='center'><td>🇮🇶</td><td>دینار عراق</td><td>{dinar:,}</td></tr>"
             elif item == "oman":
-                oman = self.price['currency_prices']['items'][15]
-                html += f"<tr align='center'><td>🇴🇲</td><td>ریال عمان</td><td>{int(oman['sell_price']['value']):,}</td></tr>"
+                oman = self.price['arz'][7]['price']
+                html += f"<tr align='center'><td>🇴🇲</td><td>ریال عمان</td><td>{oman:,}</td></tr>"
             elif item == 'arab':
-                arab = self.price['currency_prices']['items'][19]
-                html += f"<tr align='center'><td>🇸🇦</td><td>ریال عربستان</td><td>{int(arab['sell_price']['value']):,}</td></tr>"
+                arab = self.price['arz'][8]['price']
+                html += f"<tr align='center'><td>🇸🇦</td><td>ریال عربستان</td><td>{arab:,}</td></tr>"
             elif item == 'emami':
-                emami = self.price['gold_prices']['items'][2]
-                html += f"<tr align='center'><td>🪙</td><td>سکه امامی</td><td>{int(emami['price']):,}</td></tr>"
+                emami = self.price['coin'][0]['price']
+                html += f"<tr align='center'><td>🪙</td><td>سکه امامی</td><td>{emami:,}</td></tr>"
             elif item == 'azadi':
-                azadi = self.price['gold_prices']['items'][3]
-                html += f"<tr align='center'><td>🪙</td><td>سکه بهار آزادی</td><td>{int(azadi['price']):,}</td></tr>"
+                azadi = self.price['coin'][1]['price']
+                html += f"<tr align='center'><td>🪙</td><td>سکه بهار آزادی</td><td>{azadi:,}</td></tr>"
             elif item == 'nim':
-                nim = self.price['gold_prices']['items'][4]
-                html += f"<tr align='center'><td>🪙</td><td>نیم سکه</td><td>{int(nim['price']):,}</td></tr>"
+                nim = self.price['coin'][2]['price']
+                html += f"<tr align='center'><td>🪙</td><td>نیم سکه</td><td>{nim:,}</td></tr>"
             elif item == 'rob':
-                rob = self.price['gold_prices']['items'][5]
-                html += f"<tr align='center'><td>🪙</td><td>ربع سکه</td><td>{int(rob['price']):,}</td></tr>"
+                rob = self.price['coin'][3]['price']
+                html += f"<tr align='center'><td>🪙</td><td>ربع سکه</td><td>{rob:,}</td></tr>"
             elif item == 'gold':
-                gold = self.price['gold_prices']['items'][0]
-                html += f"<tr align='center'><td>💰</td><td>طلای 18 عیار</td><td>{int(gold['price']):,}</td></tr>"
+                gold = self.price['gold'][0]['price']
+                html += f"<tr align='center'><td>💰</td><td>طلای 18 عیار</td><td>{gold:,}</td></tr>"
             elif item == 'global':
-                gold_global = self.price['gold_prices']['items'][7]
-                html += f"<tr align='center'><td>🥇</td><td>انس طلا</td><td>{gold_global['price']}</td></tr>"
+                gold_global = self.price['global'][0]['price']
+                html += f"<tr align='center'><td>🥇</td><td>انس طلا</td><td>{gold_global}</td></tr>"
             elif item == 'silver':
-                silver = self.price['gold_prices']['items'][8]
-                html += f"<tr align='center'><td>🥈</td><td>انس نقره</td><td>{silver['price']}</td></tr>"
+                silver = self.price['global'][1]['price']
+                html += f"<tr align='center'><td>🥈</td><td>انس نقره</td><td>{silver}</td></tr>"
         html += "</table>"
 
         if context.job is not None:
@@ -1272,8 +1265,10 @@ class Arz:
             await update.message.reply_text("❌ دریافت اطلاعات ناموفق بود. لطفاً کمی بعد دوباره تلاش کن.")
             return
         
-        arz = self.price.get('currency_prices', {}).get('items', [])
-        zivar = self.price.get('gold_prices', {}).get('items', [])
+        arz = self.price.get('arz', {})
+        coin = self.price.get('coin', {})
+        gold = self.price.get('gold', {})
+        glo = self.price.get('global', {})
 
         if message_user.text == '💱 قیمت ارز ها 💱':
             await self.reaction(update, context)
@@ -1281,21 +1276,13 @@ class Arz:
             
             dollar = arz[0]
             eurro = arz[1]
-            eur_rate = eurro["usd_rate"]["value"]
-            canada = arz[6]
-            can_rate = canada["usd_rate"]["value"]
-            derham = arz[2]
-            der_rate = derham["usd_rate"]["value"]
-            lir = arz[3]
-            lir_rate = lir["usd_rate"]["value"]
-            pond = arz[4]
-            pond_rate = pond["usd_rate"]["value"]
-            dinar = arz[9]
-            dinar_rate = dinar["usd_rate"]["value"]
-            oman = arz[15]
-            oman_rate = oman["usd_rate"]["value"]
-            arab = arz[19]
-            arab_rate = arab["usd_rate"]["value"]
+            canada = arz[2]
+            derham = arz[3]
+            lir = arz[4]
+            pond = arz[5]
+            dinar = arz[6]
+            oman = arz[7]
+            arab = arz[9]
 
             await sent.edit_text('📨 در حال آماده‌سازی گزارش...')
 
@@ -1305,15 +1292,15 @@ class Arz:
 
                 <table bordered striped compact>
                     <tr><th>نماد</th><th>💱 ارز</th><th>\U0001f4b0 نرخ فروش</th><th>💵 نسبت به دلار</tr>
-                    <tr align="center"><td>🇺🇸</td><td>دلار آمریکا</td><td>{int(dollar['sell_price']['value']):,}</td><td>null</td></tr>
-                    <tr align="center"><td>🇪🇺</td><td>یورو اروپا</td><td>{int(eurro['sell_price']['value']):,}</td><td>{eur_rate}</td></tr>
-                    <tr align="center"><td>🇨🇦</td><td>دلار کانادا</td><td>{int(canada['sell_price']['value']):,}</td><td>{can_rate}</td></tr>
-                    <tr align="center"><td>🇦🇪</td><td>درهم امارات</td><td>{int(derham['sell_price']['value']):,}</td><td>{der_rate}</td></tr>
-                    <tr align="center"><td>🇹🇷</td><td>لیر ترکیه</td><td>{int(lir['sell_price']['value']):,}</td><td>{lir_rate}</td></tr>
-                    <tr align="center"><td>🇬🇧</td><td>پوند انگلیس</td><td>{int(pond['sell_price']['value']):,}</td><td>{pond_rate}</td></tr>
-                    <tr align="center"><td>🇮🇶</td><td>دینار عراق</td><td>{int(dinar['sell_price']['value']):,}</td><td>{dinar_rate}</td></tr>
-                    <tr align="center"><td>🇴🇲</td><td>ریال عمان</td><td>{int(oman['sell_price']['value']):,}</td><td>{oman_rate}</td></tr>
-                    <tr align="center"><td>🇸🇦</td><td>ریال عربستان</td><td>{int(arab['sell_price']['value']):,}</td><td>{arab_rate}</td></tr>
+                    <tr align="center"><td>🇺🇸</td><td>دلار آمریکا</td><td>{dollar['price']:,}</td><td>null</td></tr>
+                    <tr align="center"><td>🇪🇺</td><td>یورو اروپا</td><td>{eurro['price']:,}</td><td>{eurro['rate']}</td></tr>
+                    <tr align="center"><td>🇨🇦</td><td>دلار کانادا</td><td>{canada['price']:,}</td><td>{canada['rate']}</td></tr>
+                    <tr align="center"><td>🇦🇪</td><td>درهم امارات</td><td>{derham['price']:,}</td><td>{derham['rate']}</td></tr>
+                    <tr align="center"><td>🇹🇷</td><td>لیر ترکیه</td><td>{lir['price']:,}</td><td>{lir['rate']}</td></tr>
+                    <tr align="center"><td>🇬🇧</td><td>پوند انگلیس</td><td>{pond['price']:,}</td><td>{pond['rate']}</td></tr>
+                    <tr align="center"><td>🇮🇶</td><td>دینار عراق</td><td>{dinar['price']:,}</td><td>{dinar['rate']}</td></tr>
+                    <tr align="center"><td>🇴🇲</td><td>ریال عمان</td><td>{oman['price']:,}</td><td>{oman['rate']}</td></tr>
+                    <tr align="center"><td>🇸🇦</td><td>ریال عربستان</td><td>{arab['price']:,}</td><td>{arab['rate']}</td></tr>
                 </table>
             """
             
@@ -1321,58 +1308,11 @@ class Arz:
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت سکه‌ها...')
 
-            flag = False
-            today = datetime.now(self.tehran).strftime('%m/%d/%Y')
-            emami_data = self.data['emami'] if self.data['date'] == today else []
-            azadi_data = self.data['azadi'] if self.data['date'] == today else []
-            nim_data = self.data['nim'] if self.data['date'] == today else []
-            rob_data = self.data['rob'] if self.data['date'] == today else []
-            grami_data = self.data.get('grami', []) if self.data['date'] == today else [] 
-
-            if self.data.get('date') != today:
-                self.data['date'] = today
-
-            emami = zivar[2]
-            azadi = zivar[3]
-            nim = zivar[4]
-            rob = zivar[5]
-            grami = zivar[6]
-
-            if int(emami['price']) not in emami_data:
-                emami_data.append(int(emami['price']))
-                self.data['emami'] = emami_data
-                flag = True
-
-            if int(azadi['price']) not in azadi_data:
-                azadi_data.append(int(azadi['price']))
-                self.data['azadi'] = azadi_data
-                flag = True
-
-            if int(nim['price']) not in nim_data:
-                nim_data.append(int(nim['price']))
-                self.data['nim'] = nim_data
-                flag = True
-
-            if int(rob['price']) not in rob_data:
-                rob_data.append(int(rob['price']))
-                self.data['rob'] = rob_data
-                flag = True
-
-            if int(grami['price']) not in grami_data:
-                grami_data.append(int(grami['price']))
-                self.data['grami'] = grami_data
-                flag = True
-
-            max_emami = max(emami_data)
-            min_emami = min(emami_data)
-            max_azadi = max(azadi_data)
-            min_azadi = min(azadi_data)
-            max_nim = max(nim_data)
-            min_nim = min(nim_data)
-            max_rob = max(rob_data)
-            min_rob = min(rob_data)
-            max_grami = max(grami_data)
-            min_grami = min(grami_data)
+            emami = coin[0]
+            azadi = coin[1]
+            nim = coin[2]
+            rob = coin[3]
+            grami = coin[4]
 
             await sent.edit_text('📨 در حال آماده‌سازی گزارش...')
 
@@ -1382,64 +1322,21 @@ class Arz:
 
                 <table bordered striped compact>
                     <tr><th>نماد</th><th>نوع سکه</th><th>💵 قیمت فعلی</th><th>⬆️ بیشینه</th><th>⬇️ کمینه</th><th>🫧 حباب</th></tr>
-                    <tr align="center"><td>🪙</td><td>سکه امامی</td><td>{int(emami['price']):,}</td><td>{max_emami:,}</td><td>{min_emami:,}</td><td>{int(emami['bubble']['amount']):,}</td></tr>
-                    <tr align="center"><td>🪙</td><td>{azadi['name_persian']}</td><td>{int(azadi['price']):,}</td><td>{max_azadi:,}</td><td>{min_azadi:,}</td><td>{int(azadi['bubble']['amount']):,}</td></tr>
-                    <tr align="center"><td>🪙</td><td>{nim['name_persian']}</td><td>{int(nim['price']):,}</td><td>{max_nim:,}</td><td>{min_nim:,}</td><td>{int(nim['bubble']['amount']):,}</td></tr>
-                    <tr align="center"><td>🪙</td><td>{rob['name_persian']}</td><td>{int(rob['price']):,}</td><td>{max_rob:,}</td><td>{min_rob:,}</td><td>{int(rob['bubble']['amount']):,}</td></tr>
-                    <tr align="center"><td>🪙</td><td>{grami['name_persian']}</td><td>{int(grami['price']):,}</td><td>{max_grami:,}</td><td>{min_grami:,}</td><td>{int(grami['bubble']['amount']):,}</td></tr>
+                    <tr align="center"><td>🪙</td><td>امامی</td><td>{emami['price']:,}</td><td>{emami['high']:,}</td><td>{emami['low']:,}</td><td>{emami['bubble']:,}</td></tr>
+                    <tr align="center"><td>🪙</td><td>بهار آزادی</td><td>{azadi['price']:,}</td><td>{azadi['high']:,}</td><td>{azadi['low']:,}</td><td>{azadi['bubble']:,}</td></tr>
+                    <tr align="center"><td>🪙</td><td>نیم سکه</td><td>{nim['price']:,}</td><td>{nim['high']:,}</td><td>{nim['low']:,}</td><td>{nim['bubble']:,}</td></tr>
+                    <tr align="center"><td>🪙</td><td>ربع سکه</td><td>{rob['price']:,}</td><td>{rob['high']:,}</td><td>{rob['low']:,}</td><td>{rob['bubble']:,}</td></tr>
+                    <tr align="center"><td>🪙</td><td>سکه گرمی</td><td>{grami['price']:,}</td><td>{grami['high']:,}</td><td>{grami['low']:,}</td><td>{grami['bubble']:,}</td></tr>
                 </table>
             """
-
-            if flag:
-                self.upload_data(self.data, 'prices')
             
         elif message_user.text == '💰 قیمت طلا 💰':
             await self.reaction(update, context)
             sent = await update.message.reply_text('⏳ در حال دریافت قیمت طلا...')
 
-            tala_18 = zivar[0]
-            mesghal = zivar[1]
-            gold_global = zivar[7]
-            silver = zivar[8]
-
-            flag = False
-            today = datetime.now(self.tehran).strftime('%m/%d/%Y')
-            tala_data = self.data['gold'] if self.data['date'] == today else []
-            mesghal_data = self.data.get('mesghal', []) if self.data['date'] == today else []
-            global_data = self.data.get('global_gold', []) if self.data['date'] == today else []
-            silver_data = self.data.get('silver', []) if self.data['date'] == today else [] 
-
-            if self.data['date'] != today:
-                self.data['date'] = today
-
-            if int(tala_18['price']) not in tala_data:
-                tala_data.append(int(tala_18['price']))
-                self.data['gold'] = tala_data
-                flag = True
-
-            if int(mesghal['price']) not in mesghal_data:
-                mesghal_data.append(int(mesghal['price']))
-                self.data['mesghal'] = mesghal_data
-                flag = True
-
-            if gold_global['price'] not in global_data:
-                global_data.append(gold_global['price'])
-                self.data['global_gold'] = global_data
-                flag = True
-
-            if silver['price'] not in silver_data:
-                silver_data.append(silver['price'])
-                self.data['silver'] = silver_data
-                flag = True
-
-            max_price = max(tala_data)
-            min_price = min(tala_data)
-            max_mesghal = max(mesghal_data)
-            min_mesghal = min(mesghal_data)
-            global_max = max(global_data)
-            global_min = min(global_data)
-            silver_max = max(silver_data)
-            silver_min = min(silver_data)
+            tala_18 = gold[0]
+            gold_global = glo[0]
+            silver = glo[1]
 
             await sent.edit_text('📨 در حال آماده‌سازی گزارش...')
 
@@ -1449,15 +1346,11 @@ class Arz:
 
                 <table bordered compact>
                     <tr><th>نماد</th><th>شاخص</th><th>💵 مقدار</th><th>⬆️ بیشینه</th><th>⬇️ کمینه</th><th>🫧 حباب</th></tr>
-                    <tr align="center"><td>💰</td><td>طلای 18 عیار</td><td>{int(tala_18['price']):,}</td><td>{max_price:,}</td><td>{min_price:,}</td><td>{int(tala_18['bubble']['amount']):,}</td></tr>
-                    <tr align="center"><td>💰</td><td>{mesghal["name_persian"]}</td><td>{int(mesghal['price']):,}</td><td>{max_mesghal:,}</td><td>{min_mesghal:,}</td><td>{int(mesghal['bubble']['amount']):,}</td></tr>
-                    <tr align="center"><td>🥇</td><td>انس طلا</td><td>{gold_global['price']}</td><td>{global_max}</td><td>{global_min}</td><td>null</td></tr>
-                    <tr align="center"><td>🥈</td><td>انس نقره</td><td>{silver['price']}</td><td>{silver_max}</td><td>{silver_min}</td><td>null</td></tr>
+                    <tr align="center"><td>💰</td><td>طلای 18 عیار</td><td>{tala_18['price']:,}</td><td>{tala_18['high']:,}</td><td>{tala_18['low']:,}</td><td>{tala_18['bubble']:,}</td></tr>
+                    <tr align="center"><td>🥇</td><td>انس طلا</td><td>{gold_global['price']}</td><td>{gold_global['high']}</td><td>{gold_global['low']}</td><td>null</td></tr>
+                    <tr align="center"><td>🥈</td><td>انس نقره</td><td>{silver['price']}</td><td>{silver['high']}</td><td>{silver['low']}</td><td>null</td></tr>
                 </table>
             """
-
-            if flag:
-                self.upload_data(self.data, 'prices')
             
         elif message_user.text == '💱 خلاصه قیمت ها 🪙':
             await self.reaction(update, context)
@@ -1627,12 +1520,12 @@ class Arz:
                 '01234567890123456789'
             ))
             amount_text = normalized_text.split()[0].replace(',', '.')
-            dollar = self.price['currency_prices']['items'][0]
-            toman = float(amount_text) * int(dollar['sell_price']['value'])
+            dollar = self.price['arz'][0]['price']
+            toman = float(amount_text) * dollar
             time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
             await update.message.reply_text(
-                f'\U0001f4b5 <b>{amount_text} دلار</b> = {int(toman):,} تومان\n\U0001f4b5 <b>قیمت هر دلار:</b> {int(dollar["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+                f'\U0001f4b5 <b>{amount_text} دلار</b> = {int(toman):,} تومان\n\U0001f4b5 <b>قیمت هر دلار:</b> {dollar}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
             )
             return
                 
@@ -1643,12 +1536,12 @@ class Arz:
                 '01234567890123456789'
             ))
             amount_text = normalized_text.split()[0].replace(',', '.')
-            eurro = self.price['currency_prices']['items'][1]
-            toman = float(amount_text) * int(eurro['sell_price']['value'])
+            eurro = self.price['arz'][1]['price']
+            toman = float(amount_text) * eurro
             time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
             await update.message.reply_text(
-                f'💷 <b>{amount_text} یورو</b> = {int(toman):,} تومان\n💷 <b>قیمت هر یورو:</b> {int(eurro["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+                f'💷 <b>{amount_text} یورو</b> = {int(toman):,} تومان\n💷 <b>قیمت هر یورو:</b> {eurro}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
             )
             return
 
@@ -1659,12 +1552,12 @@ class Arz:
                 '01234567890123456789'
             ))
             amount_text = normalized_text.split()[0].replace(',', '.')
-            tala = self.price['gold_prices']['items'][0]['price']
-            toman = float(amount_text) * int(tala)
+            tala = self.price['gold'][0]['price']
+            toman = float(amount_text) * tala
             time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
             await update.message.reply_text(
-                f'💰 <b>{amount_text} گرم طلا</b> = {int(toman):,}\n💰 <b>قیمت هر گرم طلا:</b> {int(tala):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+                f'💰 <b>{amount_text} گرم طلا</b> = {int(toman):,}\n💰 <b>قیمت هر گرم طلا:</b> {tala}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
             )
             return
 
@@ -1675,12 +1568,12 @@ class Arz:
                 '01234567890123456789'
             ))
             amount_text = normalized_text.split()[0].replace(',', '.')
-            oman = self.price['currency_prices']['items'][15]
-            toman = float(amount_text) * int(oman['sell_price']['value'])
+            oman = self.price['arz'][7]['price']
+            toman = float(amount_text) * oman
             time = datetime.now(self.tehran).strftime('%H:%M:%S | %Y/%m/%d')
 
             await update.message.reply_text(
-                f'🇴🇲 <b>{amount_text} ریال عمان</b> = {int(toman):,}\n🇴🇲 <b>قیمت هر ریال عمان:</b> {int(oman["sell_price"]["value"]):,}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
+                f'🇴🇲 <b>{amount_text} ریال عمان</b> = {int(toman):,}\n🇴🇲 <b>قیمت هر ریال عمان:</b> {oman}\n\n🕒 <b>زمان:</b> {time}', parse_mode='HTML'
             )
             return
 
@@ -1757,18 +1650,16 @@ class Arz:
                     buf.close()
                 
             if self.price:
-                tether = self.price['crypto_prices']['items'][0]['price_toman']
-                dollar = self.price['currency_prices']['items'][0]['sell_price']['value']
-                eurro = self.price['currency_prices']['items'][1]['sell_price']['value']
-                seke_emami = self.price['gold_prices']['items'][2]['price']
-                tala_18 = self.price['gold_prices']['items'][0]['price']
+                dollar = self.price['arz'][0]['price']
+                eurro = self.price['arz'][1]['price']
+                seke_emami = self.price['coin'][0]['price']
+                tala_18 = self.price['gold'][0]['price']
 
                 prices = (
-                    f"تتر: {int(tether):,}\n"
-                    f"دلار: {int(dollar):,}\n"
-                    f"یورو: {int(eurro):,}\n"
-                    f"سکه امامی: {int(seke_emami):,}\n"
-                    f"طلا ۱۸: {int(tala_18):,}"
+                    f"دلار: {dollar}\n"
+                    f"یورو: {eurro}\n"
+                    f"سکه امامی: {seke_emami}\n"
+                    f"طلا ۱۸: {tala_18}"
                 )
             else:
                 prices = "اطلاعات لحظه‌ای بازار فعلاً در دسترس نیست."
@@ -1948,7 +1839,7 @@ def auto_set_hours(job_queue, arz):
     
 async def post_init(application: ApplicationBuilder):
     arz = application.bot_data['arz']
-    await arz.get_data_from_API()
+    await arz.call_api()
 
     data = auto_set_hours(application.job_queue, arz)
 
@@ -1991,7 +1882,7 @@ if __name__ == '__main__':
     application.add_handler(MessageHandler(filters.Regex(r'^⚙️ پنل مدیریت ⚙️$'), arz.admin_panel))
     application.add_handler(MessageHandler((filters.TEXT | filters.PHOTO | filters.Document.ALL) & ~filters.COMMAND, arz.take_price, block=False))
     application.add_handler(CallbackQueryHandler(arz.handle_panel))
-    application.job_queue.run_repeating(arz.get_data_from_API, interval=600, first=600, name='call_api_for_10m')
+    application.job_queue.run_repeating(arz.call_api, interval=600, first=600, name='call_api_for_10m')
     #application.job_queue.run_once(arz.check_update, when=5)
 
     application.run_polling()
