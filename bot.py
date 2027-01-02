@@ -26,7 +26,7 @@ API_GEN = os.getenv('Gen_API')
 GOLD_API = 'https://alanchand.com/gold-price'
 CUR_API = 'https://alanchand.com/currencies-price'
 MINI_APP_URL = 'https://sinaksh0.github.io/qeimatnama/'
-VERSION = '6.5.0'
+VERSION = '6.6.0'
 
 class Arz:
     def __init__(self):
@@ -44,7 +44,6 @@ class Arz:
             'global': []
         }
 
-        self.gold_api = ['18ayar']
         self.coin_api = ['sekkeh', 'bahar', 'nim', 'rob', 'sek']
         self.global_api = ['usd_xau', 'zag']
         self.arz_api = ['usd', 'eur', 'cad', 'aed', 'try', 'gbp', 'iqd', 'omr', 'sar']
@@ -227,18 +226,10 @@ class Arz:
             for glob in self.global_api:
                 result = await self.get_api(f'{GOLD_API}/{glob}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
-                try:
-                    price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > p.v4-chero__price > b")[0].text
 
-                except:
-                    price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text
-
-                try:
-                    low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats > span:nth-child(1) > b")[0].text
-                    high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats > span:nth-child(2) > b")[0].text
-                except:
-                    low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(1) > b")[0].text
-                    high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(2) > b")[0].text
+                price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text
+                low_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                high_price = soup.select("body > main > div > div.v4-chero > section.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(2) > b")[0].text
 
                 self.price['global'].append({
                     'price': price,
@@ -266,14 +257,28 @@ class Arz:
             for arz in self.arz_api:
                 result = await self.get_api(f'{GOLD_API}/{arz}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
-                price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text.replace(",", "")
 
                 if arz == 'usd':
+                    price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text.replace(",", "")
                     usd_rate = "null"
                     low_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text.replace(",", "")
                     high_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(2) > b")[0].text.replace(",", "")
+
+                elif arz == 'gbp':
+                    price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--up > p.v4-chero__price > b")[0].text.replace(",", "")
+                    usd_rate = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    low_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(2) > b")[0].text.replace(",", "")
+                    high_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--up > div.v4-chero__stats > span:nth-child(3) > b")[0].text.replace(",", "")
+
+                elif arz == 'iqd':
+                    price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--dn > p.v4-chero__price > b")[0].text.replace(",", "")
+                    usd_rate = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    low_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats > span:nth-child(2) > b")[0].text.replace(",", "")
+                    high_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--dn > div.v4-chero__stats > span:nth-child(3) > b")[0].text.replace(",", "")
+
                 else:
-                    usd_rate = soup.select("bbody > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text
+                    price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > p.v4-chero__price > b")[0].text.replace(",", "")
+                    usd_rate = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(1) > b")[0].text
                     low_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(2) > b")[0].text.replace(",", "")
                     high_price = soup.select("body > main > div > section.v4-chero > div.v4-chero__sell.v4-hl__s--nc > div.v4-chero__stats > span:nth-child(3) > b")[0].text.replace(",", "")
 
@@ -283,6 +288,7 @@ class Arz:
                     'low': int(low_price) // 10,
                     'high': int(high_price) // 10
                 })
+
         except Exception as e:
             error = str(e)
             if context is not None and context.job is not None:
