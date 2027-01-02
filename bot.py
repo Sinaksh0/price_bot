@@ -255,7 +255,7 @@ class Arz:
                 })
 
             for arz in self.arz_api:
-                result = await self.get_api(f'{GOLD_API}/{arz}')
+                result = await self.get_api(f'{CUR_API}/{arz}')
                 soup = bs4.BeautifulSoup(result, "html.parser")
 
                 if arz == 'usd':
